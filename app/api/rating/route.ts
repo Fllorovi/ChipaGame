@@ -5,15 +5,19 @@ import { createClient } from "@/lib/supabase/server";
 type RatingResult = {
   team_id: string;
   team_name: string;
-  correct_answers: number;
-  total_questions: number;
+  round1_correct_answers: number;
+  round1_total_questions: number;
+  round2_correct_answers: number;
+  round2_total_questions: number;
 };
 
 type RatingTeam = {
   teamId: string;
   teamName: string;
-  correctAnswers: number;
-  totalQuestions: number;
+  round1CorrectAnswers: number;
+  round1TotalQuestions: number;
+  round2CorrectAnswers: number;
+  round2TotalQuestions: number;
   place: number;
 };
 
@@ -33,7 +37,7 @@ export async function GET() {
     );
   }
 
-  // Получаем публичный рейтинг через RPC
+  // Получаем результаты обоих туров
   const { data, error } = await supabase.rpc(
     "get_public_rating"
   );
@@ -51,25 +55,28 @@ export async function GET() {
 
   // Преобразуем данные для страницы рейтинга
   const rating = results
-    .map((team): Omit<RatingTeam, "place"> => ({
+    .map((team) => ({
       teamId: team.team_id,
       teamName: team.team_name,
-      correctAnswers: team.correct_answers,
-      totalQuestions: team.total_questions,
+      round1CorrectAnswers: team.round1_correct_answers,
+      round1TotalQuestions: team.round1_total_questions,
+      round2CorrectAnswers: team.round2_correct_answers,
+      round2TotalQuestions: team.round2_total_questions,
     }))
     .sort(
-      (a, b) => b.correctAnswers - a.correctAnswers
+      (a, b) =>
+        b.round1CorrectAnswers - a.round1CorrectAnswers
     );
 
-  // Определяем места команд
+  // Определяем места по результатам первого тура
   let currentPlace = 0;
   let previousScore: number | null = null;
 
   const rankedTeams: RatingTeam[] = rating.map(
     (team, index) => {
-      if (team.correctAnswers !== previousScore) {
+      if (team.round1CorrectAnswers !== previousScore) {
         currentPlace = index + 1;
-        previousScore = team.correctAnswers;
+        previousScore = team.round1CorrectAnswers;
       }
 
       return {

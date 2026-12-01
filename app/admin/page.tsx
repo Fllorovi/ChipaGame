@@ -15,9 +15,18 @@ interface Team {
   created_at: string;
 }
 
+type GameStatus =
+  | "waiting"
+  | "starting"
+  | "round1"
+  | "round1_finished"
+  | "round2"
+  | "blitz"
+  | "finished";
+
 interface GameState {
   id: number;
-  status: "waiting" | "starting";
+  status: GameStatus;
   launch_at: string | null;
 }
 
@@ -89,7 +98,7 @@ export default function AdminPage() {
         console.error("Game state loading error:", gameResult.error);
         setError("Не удалось загрузить состояние игры.");
       } else {
-        setGameState(gameResult.data);
+        setGameState(gameResult.data as GameState);
       }
 
       setIsChecking(false);
@@ -121,7 +130,7 @@ export default function AdminPage() {
   }, [router]);
 
   async function handleLaunchGame() {
-    if (isLaunching || gameState?.status === "starting") return;
+    if (isLaunching || gameState?.status !== "waiting") return;
 
     setIsLaunching(true);
     setError("");
@@ -153,7 +162,7 @@ export default function AdminPage() {
       return;
     }
 
-    setGameState(data);
+    setGameState(data as GameState);
     setIsLaunching(false);
   }
 
@@ -165,7 +174,61 @@ export default function AdminPage() {
     );
   }
 
-  const isGameStarting = gameState?.status === "starting";
+  const statusInfo: Record<
+    GameStatus,
+    { label: string; description: string; color: string; dot: string }
+  > = {
+    waiting: {
+      label: "Ожидание",
+      description: "Первый тур ожидает запуска администратором.",
+      color: "text-[#39E875]",
+      dot: "bg-[#39E875]",
+    },
+    starting: {
+      label: "Запускается",
+      description: "Запуск первого тура уже начат.",
+      color: "text-[#55A4FE]",
+      dot: "animate-pulse bg-[#55A4FE]",
+    },
+    round1: {
+      label: "Первый тур идёт",
+      description: "Участники выполняют задания первого тура.",
+      color: "text-[#55A4FE]",
+      dot: "animate-pulse bg-[#55A4FE]",
+    },
+    round1_finished: {
+      label: "Первый тур завершён",
+      description:
+        "Время первого тура истекло. Можно переходить к отбору команд.",
+      color: "text-[#39E875]",
+      dot: "bg-[#39E875]",
+    },
+    round2: {
+      label: "Второй тур идёт",
+      description: "Сейчас проходит второй тур.",
+      color: "text-[#55A4FE]",
+      dot: "animate-pulse bg-[#55A4FE]",
+    },
+    blitz: {
+      label: "Идёт блиц",
+      description: "Команды проходят решающий блиц.",
+      color: "text-[#DDA6FF]",
+      dot: "animate-pulse bg-[#DDA6FF]",
+    },
+    finished: {
+      label: "Игра завершена",
+      description: "Все игровые этапы завершены.",
+      color: "text-[#39E875]",
+      dot: "bg-[#39E875]",
+    },
+  };
+
+  const currentStatus = gameState
+    ? statusInfo[gameState.status]
+    : statusInfo.waiting;
+
+  const canLaunchFirstRound = gameState?.status === "waiting";
+  const isRound1Finished = gameState?.status === "round1_finished";
 
   return (
     <>
@@ -263,33 +326,21 @@ export default function AdminPage() {
                 {/* Состояние первого тура */}
                 <div className="rounded-2xl border border-[#55A4FE]/15 bg-[#10295A]/80 p-5">
                   <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/45">
-                    Состояние первого тура
+                    Состояние игры
                   </p>
 
                   <div className="mt-3 flex items-center gap-3">
                     <span
-                      className={`h-3 w-3 rounded-full ${
-                        isGameStarting
-                          ? "animate-pulse bg-[#55A4FE]"
-                          : "bg-[#39E875]"
-                      }`}
+                      className={`h-3 w-3 rounded-full ${currentStatus.dot}`}
                     />
 
-                    <p
-                      className={`text-2xl font-black ${
-                        isGameStarting
-                          ? "text-[#55A4FE]"
-                          : "text-[#39E875]"
-                      }`}
-                    >
-                      {isGameStarting ? "Запускается" : "Ожидание"}
+                    <p className={`text-2xl font-black ${currentStatus.color}`}>
+                      {currentStatus.label}
                     </p>
                   </div>
 
                   <p className="mt-2 text-sm text-white/50">
-                    {isGameStarting
-                      ? "Запуск первого тура уже начат."
-                      : "Первый тур ожидает команды администратора."}
+                    {currentStatus.description}
                   </p>
                 </div>
 
@@ -358,25 +409,27 @@ export default function AdminPage() {
                   </div>
                 )}
 
-                {/* Запуск первого тура */}
+                {/* Управление первым туром */}
                 <div className="mt-auto border-t border-white/10 pt-5">
                   <button
                     type="button"
                     onClick={handleLaunchGame}
-                    disabled={isLaunching || isGameStarting || !gameState}
+                    disabled={
+                      isLaunching || !canLaunchFirstRound || !gameState
+                    }
                     className="w-full rounded-xl bg-[#0084FF] px-7 py-4 text-base font-bold text-white shadow-lg shadow-blue-500/20 transition-all hover:-translate-y-0.5 hover:bg-[#006FE0] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
                   >
                     {isLaunching
                       ? "Запуск..."
-                      : isGameStarting
-                        ? "Первый тур запускается"
-                        : "ЗАПУСТИТЬ ПЕРВЫЙ ТУР"}
+                      : canLaunchFirstRound
+                        ? "ЗАПУСТИТЬ ПЕРВЫЙ ТУР"
+                        : "ПЕРВЫЙ ТУР УЖЕ ЗАПУЩЕН"}
                   </button>
 
                   <p className="mt-3 text-center text-xs text-white/35">
-                    {isGameStarting
-                      ? "Повторный запуск недоступен."
-                      : "После запуска участники получат уведомление."}
+                    {canLaunchFirstRound
+                      ? "После запуска участники получат уведомление."
+                      : "Повторный запуск первого тура недоступен."}
                   </p>
                 </div>
               </div>
@@ -419,15 +472,31 @@ export default function AdminPage() {
                   </p>
 
                   <div className="mt-3 flex items-center gap-3">
-                    <span className="h-3 w-3 rounded-full bg-white/30" />
+                    <span
+                      className={`h-3 w-3 rounded-full ${
+                        gameState?.status === "round2"
+                          ? "animate-pulse bg-[#55A4FE]"
+                          : gameState?.status === "finished"
+                            ? "bg-[#39E875]"
+                            : "bg-white/30"
+                      }`}
+                    />
 
                     <p className="text-2xl font-black text-white/60">
-                      Ожидание допуска
+                      {gameState?.status === "round2"
+                        ? "Идёт второй тур"
+                        : gameState?.status === "finished"
+                          ? "Игра завершена"
+                          : "Ожидание допуска"}
                     </p>
                   </div>
 
                   <p className="mt-2 text-sm text-white/50">
-                    Запуск станет доступен после завершения первого тура и формирования списка допущенных команд.
+                    {gameState?.status === "round2"
+                      ? "Участники проходят задания второго тура."
+                      : gameState?.status === "finished"
+                        ? "Все игровые этапы завершены."
+                        : "После завершения первого тура можно определить список допущенных команд."}
                   </p>
                 </div>
 
@@ -438,19 +507,27 @@ export default function AdminPage() {
                   </p>
 
                   <p className="mt-2 text-sm text-white/45">
-                    Список и количество участников второго тура будут доступны после настройки отбора команд.
+                    Выбор количества команд и применение результатов первого тура.
                   </p>
 
-                  <Link
-                    href="/admin/teams"
-                    className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#55A4FE] transition-colors hover:text-white"
-                  >
-                    Перейти к управлению командами
-                    <span aria-hidden="true">→</span>
-                  </Link>
+                  {isRound1Finished ? (
+                    <Link
+                      href="/admin/teams"
+                      className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0084FF] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#006FE0]"
+                    >
+                      Выбрать команды во второй тур
+                      <span aria-hidden="true">→</span>
+                    </Link>
+                  ) : (
+                    <Link
+                      href="/admin/teams"
+                      className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#55A4FE] transition-colors hover:text-white"
+                    >
+                      Перейти к управлению командами
+                      <span aria-hidden="true">→</span>
+                    </Link>
+                  )}
                 </div>
-
-                
 
                 {/* Запуск второго тура */}
                 <div className="mt-auto border-t border-white/10 pt-5">
@@ -464,11 +541,9 @@ export default function AdminPage() {
                   </button>
 
                   <p className="mt-3 text-center text-xs text-white/35">
-                    Сначала завершите первый тур и определите список допущенных команд.
+                    Запуск второго тура будет настроен отдельно.
                   </p>
                 </div>
-
-
               </div>
             </section>
           </div>

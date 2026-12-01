@@ -9,8 +9,10 @@ import Footer from "@/components/layout/Footer";
 type RatingTeam = {
     teamId: string;
     teamName: string;
-    correctAnswers: number;
-    totalQuestions: number;
+    round1CorrectAnswers: number;
+    round1TotalQuestions: number;
+    round2CorrectAnswers: number;
+    round2TotalQuestions: number;
     place: number;
 };
 
@@ -86,16 +88,22 @@ export default function RatingPage() {
         loadRating();
     }, []);
 
-    // Проверяем, появились ли у команд набранные очки.
+    // Проверяем, появились ли результаты первого тура.
     const hasResults = rating.some(
-        (team) => team.correctAnswers > 0
+        (team) => team.round1CorrectAnswers > 0
     );
 
     // Второе место слева, первое по центру, третье справа.
     const podiumTeams = [
-        rating.find((team) => team.place === 2 && team.correctAnswers > 0),
-        rating.find((team) => team.place === 1 && team.correctAnswers > 0),
-        rating.find((team) => team.place === 3 && team.correctAnswers > 0),
+        rating.find(
+            (team) => team.place === 2 && team.round1CorrectAnswers > 0
+        ),
+        rating.find(
+            (team) => team.place === 1 && team.round1CorrectAnswers > 0
+        ),
+        rating.find(
+            (team) => team.place === 3 && team.round1CorrectAnswers > 0
+        ),
     ];
 
     return (
@@ -165,7 +173,7 @@ export default function RatingPage() {
                         </button>
                     </div>
 
-                    {/* Пьедестал лидеров */}
+                    {/* Пьедестал лидеров первого тура */}
                     {!loading &&
                         !error &&
                         rating.length > 0 &&
@@ -183,7 +191,7 @@ export default function RatingPage() {
 
                                     const style =
                                         leaderStyles[
-                                        team.place as keyof typeof leaderStyles
+                                            team.place as keyof typeof leaderStyles
                                         ];
 
                                     if (!style) {
@@ -220,8 +228,8 @@ export default function RatingPage() {
                                             <p
                                                 className={`mt-2 font-black leading-none text-white ${style.score}`}
                                             >
-                                                {team.correctAnswers}/
-                                                {team.totalQuestions}
+                                                {team.round1CorrectAnswers}/
+                                                {team.round1TotalQuestions}
                                             </p>
                                         </article>
                                     );
@@ -267,7 +275,6 @@ export default function RatingPage() {
                         </div>
                     ) : (
                         <>
-                            {/* Сообщение до начала игры */}
                             {!hasResults && (
                                 <div className="mb-8 rounded-3xl border border-[#55A4FE]/20 bg-[#55A4FE]/[0.06] px-6 py-10 text-center backdrop-blur-md">
                                     <p className="text-xl font-bold text-white">
@@ -296,9 +303,8 @@ export default function RatingPage() {
                                         {/* Команды */}
                                         <div className="divide-y divide-white/[0.07]">
                                             {rating.map((team, index) => {
-                                                // До появления очков показываем обычную нумерацию.
                                                 const displayPlace = hasResults
-                                                    ? team.correctAnswers === 0
+                                                    ? team.round1CorrectAnswers === 0
                                                         ? index + 1
                                                         : team.place
                                                     : index + 1;
@@ -311,14 +317,15 @@ export default function RatingPage() {
                                                         {/* Место */}
                                                         <div>
                                                             <span
-                                                                className={`flex h-10 w-10 items-center justify-center rounded-xl text-sm font-black ${displayPlace === 1
+                                                                className={`flex h-10 w-10 items-center justify-center rounded-xl text-sm font-black ${
+                                                                    displayPlace === 1
                                                                         ? "border border-[#55A4FE]/40 bg-[#55A4FE]/20 text-[#55A4FE]"
                                                                         : displayPlace === 2
                                                                             ? "border border-white/20 bg-white/10 text-slate-200"
                                                                             : displayPlace === 3
                                                                                 ? "border border-orange-300/30 bg-orange-400/10 text-orange-300"
                                                                                 : "bg-white/[0.06] text-blue-100/70"
-                                                                    }`}
+                                                                }`}
                                                             >
                                                                 {displayPlace}
                                                             </span>
@@ -334,12 +341,9 @@ export default function RatingPage() {
                                                         {/* Первый тур */}
                                                         <div className="text-center">
                                                             <p className="text-xl font-black text-[#ABD2FB]">
-                                                                {team.correctAnswers}
+                                                                {team.round1CorrectAnswers}
                                                                 <span className="text-sm font-medium text-blue-100/40">
-                                                                    /
-                                                                    {
-                                                                        team.totalQuestions
-                                                                    }
+                                                                    /{team.round1TotalQuestions}
                                                                 </span>
                                                             </p>
 
@@ -350,13 +354,30 @@ export default function RatingPage() {
 
                                                         {/* Второй тур */}
                                                         <div className="text-center">
-                                                            <p className="text-xl font-bold text-blue-100/30">
-                                                                —
-                                                            </p>
+                                                            {team.round2CorrectAnswers > 0 ? (
+                                                                <>
+                                                                    <p className="text-xl font-black text-[#ABD2FB]">
+                                                                        {team.round2CorrectAnswers}
+                                                                        <span className="text-sm font-medium text-blue-100/40">
+                                                                            /{team.round2TotalQuestions}
+                                                                        </span>
+                                                                    </p>
 
-                                                            <p className="mt-1 text-xs text-blue-100/30">
-                                                                Ожидается
-                                                            </p>
+                                                                    <p className="mt-1 text-xs text-blue-100/40">
+                                                                        баллов
+                                                                    </p>
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    <p className="text-xl font-bold text-blue-100/30">
+                                                                        —
+                                                                    </p>
+
+                                                                    <p className="mt-1 text-xs text-blue-100/30">
+                                                                        Ожидается
+                                                                    </p>
+                                                                </>
+                                                            )}
                                                         </div>
                                                     </article>
                                                 );

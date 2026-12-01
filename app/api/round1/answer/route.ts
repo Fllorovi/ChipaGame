@@ -18,6 +18,39 @@ export async function POST(request: Request) {
       );
     }
 
+    // Проверяем состояние первого раунда и время его окончания
+    const { data: game, error: gameError } = await supabase
+      .from("game_state")
+      .select("status, round1_ends_at")
+      .eq("id", 1)
+      .single();
+
+    if (gameError || !game) {
+      console.error("Game state error:", gameError);
+
+      return NextResponse.json(
+        { error: "Не удалось проверить состояние игры" },
+        { status: 500 }
+      );
+    }
+
+    if (game.status !== "round1") {
+      return NextResponse.json(
+        { error: "Первый раунд сейчас не открыт" },
+        { status: 403 }
+      );
+    }
+
+    if (
+      !game.round1_ends_at ||
+      new Date(game.round1_ends_at).getTime() <= Date.now()
+    ) {
+      return NextResponse.json(
+        { error: "Время первого раунда закончилось" },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
 
     const zoneId = Number(body.zoneId);
@@ -61,18 +94,18 @@ export async function POST(request: Request) {
     );
 
     if (error) {
-  console.error("Round 1 answer DB error:", error);
+      console.error("Round 1 answer DB error:", error);
 
-  return NextResponse.json(
-    {
-      error: "Ошибка базы данных: " + error.message,
-      code: error.code,
-      details: error.details,
-      hint: error.hint,
-    },
-    { status: 500 }
-  );
-}
+      return NextResponse.json(
+        {
+          error: "Ошибка базы данных: " + error.message,
+          code: error.code,
+          details: error.details,
+          hint: error.hint,
+        },
+        { status: 500 }
+      );
+    }
 
     if (!data || !Array.isArray(data) || data.length === 0) {
       return NextResponse.json(

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -124,15 +125,19 @@ export default function AdminTeamsPage() {
     setError("");
     setSuccess("");
 
+    const eligibleTeams = teams.filter((team) => !team.isDisqualified);
+
     const count = Number(teamLimit);
 
     if (
       teamLimit.trim() === "" ||
       !Number.isInteger(count) ||
       count < 0 ||
-      count > teams.length
+      count > eligibleTeams.length
     ) {
-      setError("Введите целое число от 0 до количества команд.");
+      setError(
+        `Введите целое число от 0 до ${eligibleTeams.length} — количества недисквалифицированных команд.`
+      );
       return;
     }
 
@@ -140,8 +145,15 @@ export default function AdminTeamsPage() {
 
     const supabase = createClient();
 
-    const approvedIds = teams.slice(0, count).map((team) => team.id);
-    const deniedIds = teams.slice(count).map((team) => team.id);
+    const approvedIds = eligibleTeams
+      .slice(0, count)
+      .map((team) => team.id);
+
+    const approvedIdSet = new Set(approvedIds);
+
+    const deniedIds = teams
+      .filter((team) => !approvedIdSet.has(team.id))
+      .map((team) => team.id);
 
     const updates = [];
 
@@ -174,13 +186,16 @@ export default function AdminTeamsPage() {
     }
 
     setTeams((currentTeams) =>
-      currentTeams.map((team, index) => ({
+      currentTeams.map((team) => ({
         ...team,
-        accessStatus: index < count ? "approved" : "denied",
+        accessStatus: approvedIdSet.has(team.id) ? "approved" : "denied",
       }))
     );
 
-    setSuccess("Отбор команд успешно применён.");
+    setSuccess(
+      `Отбор применён. Допущено команд: ${approvedIds.length}.`
+    );
+
     setIsApplying(false);
   }
 
@@ -197,9 +212,12 @@ export default function AdminTeamsPage() {
     try {
       const { data, error: updateError } = await supabase
         .from("teams")
-        .update({ is_disqualified: newValue })
+        .update({
+          is_disqualified: newValue,
+          ...(newValue ? { access_status: "denied" } : {}),
+        })
         .eq("id", team.id)
-        .select("id, is_disqualified")
+        .select("id, is_disqualified, access_status")
         .single();
 
       if (updateError || !data) {
@@ -211,15 +229,19 @@ export default function AdminTeamsPage() {
       setTeams((currentTeams) =>
         currentTeams.map((item) =>
           item.id === team.id
-            ? { ...item, isDisqualified: data.is_disqualified }
+            ? {
+                ...item,
+                isDisqualified: data.is_disqualified,
+                accessStatus: data.access_status as AccessStatus,
+              }
             : item
         )
       );
 
       setSuccess(
         data.is_disqualified
-          ? `Команда «${team.name}» дисквалифицирована.`
-          : `Команда «${team.name}» восстановлена.`
+          ? `Команда «${team.name}» дисквалифицирована и исключена из отбора.`
+          : `Команда «${team.name}» восстановлена. Её можно включить в отбор.`
       );
     } catch (error) {
       console.error("Disqualification error:", error);
@@ -237,12 +259,15 @@ export default function AdminTeamsPage() {
     );
   }
 
+  const eligibleCount = teams.filter(
+    (team) => !team.isDisqualified
+  ).length;
+
   return (
     <>
       <Header />
 
       <main className="relative min-h-[calc(100svh-76px)] overflow-hidden bg-[#000456] px-5 py-8 text-white sm:px-8">
-        {/* Фоновые свечения */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,#123968_0%,#091E40_45%,#020619_100%)]" />
 
@@ -253,7 +278,6 @@ export default function AdminTeamsPage() {
         </div>
 
         <div className="relative z-10 mx-auto max-w-7xl">
-          {/* Заголовок */}
           <div className="mb-7">
             <div className="mb-3 flex items-center gap-3">
               <span className="h-[2px] w-9 bg-[#55A4FE]" />
@@ -272,7 +296,6 @@ export default function AdminTeamsPage() {
             </p>
           </div>
 
-          {/* Навигация */}
           <nav className="mb-7 flex flex-wrap items-center gap-2 border-b border-white/10 pb-4">
             <Link
               href="/admin"
@@ -297,7 +320,6 @@ export default function AdminTeamsPage() {
             </Link>
           </nav>
 
-          {/* Общие сообщения */}
           {(error || success) && (
             <div className="mb-6">
               {error && (
@@ -315,10 +337,12 @@ export default function AdminTeamsPage() {
           )}
 
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.3fr_0.7fr]">
-            {/* Список команд */}
             <section className="overflow-hidden rounded-3xl border border-[#55A4FE]/20 bg-[#0B1B4D]/80 shadow-[0_15px_50px_rgba(0,0,0,0.2)] backdrop-blur-xl">
               <div className="border-b border-white/10 px-6 py-5 sm:px-7">
                 <h2 className="text-2xl font-black">Список команд</h2>
+                <p className="mt-1 text-xs text-white/45">
+                  Недисквалифицированных: {eligibleCount} из {teams.length}
+                </p>
               </div>
 
               <div className="p-6 sm:p-7">
@@ -338,9 +362,22 @@ export default function AdminTeamsPage() {
                             {String(index + 1).padStart(2, "0")}
                           </span>
 
-                          <span className="min-w-0 flex-1 break-words font-semibold text-white">
-                            {team.name}
-                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="break-words font-semibold text-white">
+                              {team.name}
+                            </div>
+                            <div className="mt-1 text-xs text-white/45">
+                              Баллы первого тура: {team.correctAnswers} из 5
+                              {" · "}
+                              {team.isDisqualified
+                                ? "Дисквалифицирована"
+                                : team.accessStatus === "approved"
+                                  ? "Допущена"
+                                  : team.accessStatus === "denied"
+                                    ? "Не допущена"
+                                    : "Ожидает отбора"}
+                            </div>
+                          </div>
 
                           <button
                             type="button"
@@ -370,7 +407,6 @@ export default function AdminTeamsPage() {
               </div>
             </section>
 
-            {/* Отбор команд */}
             <section className="overflow-hidden rounded-3xl border border-[#55A4FE]/20 bg-[#0B1B4D]/80 shadow-[0_15px_50px_rgba(0,0,0,0.2)] backdrop-blur-xl">
               <div className="border-b border-white/10 px-6 py-5 sm:px-7">
                 <h2 className="text-2xl font-black">Отбор команд</h2>
@@ -399,9 +435,13 @@ export default function AdminTeamsPage() {
                   />
 
                   <p className="mt-2 text-xs leading-relaxed text-white/45">
-                    После применения отбора останутся первые N команд по
-                    результатам первого тура. Остальные не пройдут во второй
-                    тур.
+                    В отборе участвуют только недисквалифицированные команды.
+                    Первые N по результатам первого тура пройдут во второй
+                    тур. Остальные получат отказ.
+                  </p>
+
+                  <p className="mt-2 text-xs text-white/50">
+                    Максимальное количество: {eligibleCount}
                   </p>
                 </div>
 
@@ -417,7 +457,6 @@ export default function AdminTeamsPage() {
             </section>
           </div>
 
-          {/* Нижняя подпись */}
           <div className="mt-7 flex items-center justify-between border-t border-white/10 pt-5 text-xs text-white/30">
             <span>ChipaGame Administration</span>
             <span>Control Center</span>

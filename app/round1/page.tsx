@@ -2,7 +2,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 import { zones } from "./zones";
 import { tasks } from "./tasks";
 import { ROUND_SECONDS, computeWaterLevel } from "./constants";
@@ -41,6 +40,7 @@ export default function RoundOnePage() {
   const [isSubmittingAnswer, setIsSubmittingAnswer] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
 
+  // Таймер первого раунда
   const [secondsLeft, setSecondsLeft] = useState(ROUND_SECONDS);
 
   useEffect(() => {
@@ -54,9 +54,9 @@ export default function RoundOnePage() {
   const timeUp = secondsLeft === 0;
 
   useEffect(() => {
-  if (timeUp) {
-    window.location.href = "/rating";
-  }
+    if (timeUp) {
+      window.location.href = "/rating";
+    }
   }, [timeUp]);
 
   const activeZone = selectedZone !== null ? zones[selectedZone] : null;
@@ -275,7 +275,7 @@ export default function RoundOnePage() {
   };
 
   const handleEndEarly = () => {
-    
+
   };
 
   const currentDialogues = getDialoguesForPhase();
