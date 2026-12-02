@@ -18,10 +18,40 @@ export async function POST(request: Request) {
       );
     }
 
-    // Проверяем состояние первого раунда и время его окончания
+    // Проверяем, что команда существует и не завершила тур индивидуально
+    const { data: team, error: teamError } = await supabase
+      .from("teams")
+      .select("round1_finished_at")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (teamError) {
+      console.error("Team state error:", teamError);
+
+      return NextResponse.json(
+        { error: "Не удалось проверить состояние команды" },
+        { status: 500 }
+      );
+    }
+
+    if (!team) {
+      return NextResponse.json(
+        { error: "Команда не найдена" },
+        { status: 403 }
+      );
+    }
+
+    if (team.round1_finished_at) {
+      return NextResponse.json(
+        { error: "Вы уже завершили участие в первом туре" },
+        { status: 403 }
+      );
+    }
+
+    // Проверяем состояние общего первого тура и время его окончания
     const { data: game, error: gameError } = await supabase
       .from("game_state")
-      .select("status, round1_ends_at")
+      .select("round1_state, round1_ends_at")
       .eq("id", 1)
       .single();
 
@@ -34,9 +64,9 @@ export async function POST(request: Request) {
       );
     }
 
-    if (game.status !== "round1") {
+    if (game.round1_state !== "starting") {
       return NextResponse.json(
-        { error: "Первый раунд сейчас не открыт" },
+        { error: "Первый тур сейчас не открыт" },
         { status: 403 }
       );
     }
@@ -46,7 +76,7 @@ export async function POST(request: Request) {
       new Date(game.round1_ends_at).getTime() <= Date.now()
     ) {
       return NextResponse.json(
-        { error: "Время первого раунда закончилось" },
+        { error: "Время первого тура закончилось" },
         { status: 403 }
       );
     }

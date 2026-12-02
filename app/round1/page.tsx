@@ -1,6 +1,5 @@
 
 "use client";
-
 import { useEffect, useState } from "react";
 import { zones } from "./zones";
 import { tasks } from "./tasks";
@@ -23,6 +22,7 @@ type SavedAnswer = {
 };
 
 export default function RoundOnePage() {
+
   const [selectedZone, setSelectedZone] = useState<number | null>(null);
   const [unlockedZones, setUnlockedZones] = useState<number[]>([0]);
   const [completedZones, setCompletedZones] = useState<number[]>([]);
@@ -38,6 +38,8 @@ export default function RoundOnePage() {
 
   const [isLoadingProgress, setIsLoadingProgress] = useState(true);
   const [isSubmittingAnswer, setIsSubmittingAnswer] = useState(false);
+  const [isEndingEarly, setIsEndingEarly] = useState(false);
+  const [isRedirecting, setIsRedirecting] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
 
   // Единый таймер первого тура
@@ -45,48 +47,98 @@ export default function RoundOnePage() {
   const [isTimerLoaded, setIsTimerLoaded] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
 
-  // Получаем общее время первого тура с сервера
+  // Сначала проверяем индивидуальное завершение и прогресс,
+  // только после этого запрашиваем запуск общего таймера
   useEffect(() => {
-    async function loadTimer() {
+    async function initializeRound() {
       try {
-        const response = await fetch("/api/round1/start", {
+        const progressResponse = await fetch("/api/round1/progress");
+        const progressData = await progressResponse.json();
+
+        if (!progressResponse.ok) {
+          throw new Error(
+            progressData.error || "Не удалось загрузить прогресс"
+          );
+        }
+
+        // Команда уже завершила участие — возвращаем её на рейтинг
+        if (progressData.finished) {
+          setIsRedirecting(true);
+          window.location.replace("/rating");
+          return;
+        }
+
+        const answers: SavedAnswer[] = progressData.answers ?? [];
+
+        const completed = answers
+          .filter((answer) => answer.is_correct)
+          .map((answer) => answer.zone_id - 1);
+
+        const failed = answers
+          .filter((answer) => !answer.is_correct)
+          .map((answer) => answer.zone_id - 1);
+
+        const unlocked = Array.from(
+          new Set([
+            0,
+            ...answers
+              .map((answer) => answer.zone_id)
+              .filter((zoneId) => zoneId < zones.length),
+          ])
+        );
+
+        setCompletedZones(completed);
+        setFailedZones(failed);
+        setUnlockedZones(unlocked);
+
+        setWaterLevel(
+          computeWaterLevel(completed.length, failed.length)
+        );
+
+        // Получаем время общего первого тура
+        const timerResponse = await fetch("/api/round1/start", {
           method: "POST",
         });
 
-        const data = await response.json();
+        const timerData = await timerResponse.json();
 
-        if (!response.ok) {
-          if (data.error === "ROUND1_NOT_AVAILABLE") {
+        if (!timerResponse.ok) {
+          if (timerData.error === "ROUND1_NOT_AVAILABLE") {
+            setIsRedirecting(true);
             window.location.replace("/rating");
             return;
           }
 
           throw new Error(
-            data.error || "Не удалось получить время первого тура"
+            timerData.error || "Не удалось получить время первого тура"
           );
         }
 
-        if (!data.startedAt || !data.endsAt) {
-          throw new Error("Сервер не вернул время начала и окончания тура");
+        if (!timerData.startedAt || !timerData.endsAt) {
+          throw new Error(
+            "Сервер не вернул время начала и окончания тура"
+          );
         }
 
-        setRound1EndsAt(data.endsAt);
+        setRound1EndsAt(timerData.endsAt);
       } catch (error) {
-        console.error("Timer loading error:", error);
+        console.error("Ошибка загрузки первого тура:", error);
 
         setApiError(
           error instanceof Error
             ? error.message
-            : "Не удалось загрузить таймер"
+            : "Не удалось загрузить первый тур"
         );
       } finally {
+        setIsLoadingProgress(false);
         setIsTimerLoaded(true);
       }
     }
 
-    void loadTimer();
+    void initializeRound();
   }, []);
 
+  // Обновление общего таймера
   useEffect(() => {
     if (!round1EndsAt) return;
 
@@ -121,67 +173,11 @@ export default function RoundOnePage() {
 
   const activeZone = selectedZone !== null ? zones[selectedZone] : null;
 
-  // Загружаем сохранённый прогресс
-  useEffect(() => {
-    async function loadProgress() {
-      try {
-        const response = await fetch("/api/round1/progress");
-
-        const contentType = response.headers.get("content-type");
-
-        if (!contentType || !contentType.includes("application/json")) {
-          console.warn(
-            "API вернул не JSON. Игра запущена без загрузки прошлого прогресса."
-          );
-          return;
-        }
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.error ?? "Не удалось загрузить прогресс");
-        }
-
-        const answers: SavedAnswer[] = data.answers ?? [];
-
-        const completed = answers
-          .filter((answer) => answer.is_correct)
-          .map((answer) => answer.zone_id - 1);
-
-        const failed = answers
-          .filter((answer) => !answer.is_correct)
-          .map((answer) => answer.zone_id - 1);
-
-        const unlocked = Array.from(
-          new Set([
-            0,
-            ...answers
-              .map((answer) => answer.zone_id)
-              .filter((zoneId) => zoneId < zones.length),
-          ])
-        );
-
-        setCompletedZones(completed);
-        setFailedZones(failed);
-        setUnlockedZones(unlocked);
-
-        setWaterLevel(
-          computeWaterLevel(completed.length, failed.length)
-        );
-      } catch (error) {
-        console.error("Ошибка загрузки прогресса:", error);
-      } finally {
-        setIsLoadingProgress(false);
-      }
-    }
-
-    void loadProgress();
-  }, []);
-
   const handleZoneClick = (index: number) => {
     if (
       timeUp ||
       isLoadingProgress ||
+      isEndingEarly ||
       !unlockedZones.includes(index) ||
       completedZones.includes(index) ||
       failedZones.includes(index)
@@ -233,7 +229,13 @@ export default function RoundOnePage() {
   const handleCheckAnswer = async (
     answers: Record<string, string>
   ) => {
-    if (!activeZone || selectedZone === null || isSubmittingAnswer) {
+    if (
+      !activeZone ||
+      selectedZone === null ||
+      isSubmittingAnswer ||
+      isEndingEarly ||
+      timeUp
+    ) {
       return;
     }
 
@@ -277,6 +279,15 @@ export default function RoundOnePage() {
       const data = await response.json();
 
       if (!response.ok) {
+        if (
+          response.status === 403 &&
+          data.error === "Вы уже завершили участие в первом туре"
+        ) {
+          setIsRedirecting(true);
+          window.location.replace("/rating");
+          return;
+        }
+
         throw new Error(
           data.error || "Не удалось проверить ответ"
         );
@@ -336,15 +347,67 @@ export default function RoundOnePage() {
     setDialogueIndex(0);
   };
 
-  const handleEndEarly = () => {
-    // Досрочное завершение тура отключено.
+  // Индивидуальное завершение первого тура
+  const handleEndEarly = async () => {
+    if (isEndingEarly || timeUp || isRedirecting) {
+      return;
+    }
+
+    setIsEndingEarly(true);
+    setApiError(null);
+
+    try {
+      const response = await fetch("/api/round1/finish", {
+        method: "POST",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error || "Не удалось завершить участие в туре"
+        );
+      }
+
+      if (!data.success || !data.finishedAt) {
+        throw new Error(
+          "Сервер не подтвердил завершение участия"
+        );
+      }
+
+      setIsRedirecting(true);
+      window.location.replace("/rating");
+    } catch (error) {
+      console.error("Round 1 finish error:", error);
+
+      setApiError(
+        error instanceof Error
+          ? error.message
+          : "Ошибка при завершении тура"
+      );
+
+      setIsEndingEarly(false);
+    }
   };
 
   const currentDialogues = getDialoguesForPhase();
 
+  if (isRedirecting) {
+    return (
+      <main className="island-map flex min-h-screen items-center justify-center">
+        <div className="text-center text-[#69caff]">
+          Переход к рейтингу...
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="island-map">
-      <EndEarlyButton onConfirm={handleEndEarly} />
+      <EndEarlyButton
+        onConfirm={handleEndEarly}
+        disabled={isEndingEarly || isRedirecting || timeUp || isLoadingProgress}
+      />
 
       {isLoadingProgress && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#03172c]">
@@ -381,7 +444,7 @@ export default function RoundOnePage() {
         unlockedZones={unlockedZones}
         completedZones={completedZones}
         failedZones={failedZones}
-        disabled={isLoadingProgress || timeUp}
+        disabled={isLoadingProgress || timeUp || isEndingEarly}
         onZoneClick={handleZoneClick}
       />
 

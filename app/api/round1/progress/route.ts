@@ -19,6 +19,29 @@ export async function GET() {
       );
     }
 
+    // Получаем состояние индивидуального завершения команды
+    const { data: team, error: teamError } = await supabase
+      .from("teams")
+      .select("round1_finished_at")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (teamError) {
+      console.error("Round 1 team state error:", teamError);
+
+      return NextResponse.json(
+        { error: "Не удалось проверить состояние команды" },
+        { status: 500 }
+      );
+    }
+
+    if (!team) {
+      return NextResponse.json(
+        { error: "Команда не найдена" },
+        { status: 404 }
+      );
+    }
+
     // Загружаем ответы команды за первый тур
     const { data: answers, error } = await supabase
       .from("team_round_answers")
@@ -36,7 +59,11 @@ export async function GET() {
       );
     }
 
-    return NextResponse.json({ answers: answers ?? [] });
+    return NextResponse.json({
+      answers: answers ?? [],
+      finished: team.round1_finished_at !== null,
+      finishedAt: team.round1_finished_at,
+    });
   } catch (error) {
     console.error("Round 1 progress API error:", error);
 
