@@ -15,18 +15,12 @@ interface Team {
   created_at: string;
 }
 
-type GameStatus =
-  | "waiting"
-  | "starting"
-  | "round1"
-  | "round1_finished"
-  | "round2"
-  | "blitz"
-  | "finished";
+type RoundState = "waiting" | "starting" | "ending";
 
 interface GameState {
   id: number;
-  status: GameStatus;
+  round1_state: RoundState;
+  round2_state: RoundState;
   launch_at: string | null;
 }
 
@@ -80,7 +74,7 @@ export default function AdminPage() {
 
         supabase
           .from("game_state")
-          .select("id, status, launch_at")
+          .select("id, round1_state, round2_state, launch_at")
           .eq("id", 1)
           .single(),
       ]);
@@ -129,42 +123,46 @@ export default function AdminPage() {
     };
   }, [router]);
 
-  async function handleLaunchGame() {
-    if (isLaunching || gameState?.status !== "waiting") return;
+  
+async function handleLaunchGame() {
+  if (isLaunching || gameState?.round1_state !== "waiting") return;
 
-    setIsLaunching(true);
-    setError("");
+  setIsLaunching(true);
+  setError("");
 
-    const supabase = createClient();
-    const launchAt = new Date(Date.now() + 3000).toISOString();
+  const supabase = createClient();
+  const launchAt = new Date(Date.now() + 3000).toISOString();
 
-    const { data, error: launchError } = await supabase
-      .from("game_state")
-      .update({
-        status: "starting",
-        launch_at: launchAt,
-      })
-      .eq("id", 1)
-      .eq("status", "waiting")
-      .select("id, status, launch_at")
-      .maybeSingle();
+  const { data, error: launchError } = await supabase
+    .from("game_state")
+    .update({
+      round1_state: "starting",
+      round1_started_at: null,
+      round1_ends_at: null,
+      launch_at: launchAt,
+    })
+    .eq("id", 1)
+    .eq("round1_state", "waiting")
+    .select("id, round1_state, round2_state, launch_at")
+    .maybeSingle();
 
-    if (launchError) {
-      console.error("Game launch error:", launchError);
-      setError("Не удалось запустить первый тур.");
-      setIsLaunching(false);
-      return;
-    }
-
-    if (!data) {
-      setError("Первый тур уже запускается или его состояние изменилось.");
-      setIsLaunching(false);
-      return;
-    }
-
-    setGameState(data as GameState);
+  if (launchError) {
+    console.error("Game launch error:", launchError);
+    setError("Не удалось запустить первый тур.");
     setIsLaunching(false);
+    return;
   }
+
+  if (!data) {
+    setError("Первый тур уже запускается или его состояние изменилось.");
+    setIsLaunching(false);
+    return;
+  }
+
+  setGameState(data as GameState);
+  setIsLaunching(false);
+}
+
 
   if (isChecking) {
     return (
@@ -174,8 +172,8 @@ export default function AdminPage() {
     );
   }
 
-  const statusInfo: Record<
-    GameStatus,
+  const round1StatusInfo: Record<
+    RoundState,
     { label: string; description: string; color: string; dot: string }
   > = {
     waiting: {
@@ -185,50 +183,55 @@ export default function AdminPage() {
       dot: "bg-[#39E875]",
     },
     starting: {
-      label: "Запускается",
-      description: "Запуск первого тура уже начат.",
-      color: "text-[#55A4FE]",
-      dot: "animate-pulse bg-[#55A4FE]",
-    },
-    round1: {
       label: "Первый тур идёт",
       description: "Участники выполняют задания первого тура.",
       color: "text-[#55A4FE]",
       dot: "animate-pulse bg-[#55A4FE]",
     },
-    round1_finished: {
+    ending: {
       label: "Первый тур завершён",
       description:
         "Время первого тура истекло. Можно переходить к отбору команд.",
       color: "text-[#39E875]",
       dot: "bg-[#39E875]",
     },
-    round2: {
-      label: "Второй тур идёт",
-      description: "Сейчас проходит второй тур.",
+  };
+
+  const currentStatus = gameState
+    ? round1StatusInfo[gameState.round1_state]
+    : round1StatusInfo.waiting;
+
+  const canLaunchFirstRound = gameState?.round1_state === "waiting";
+  const isRound1Finished = gameState?.round1_state === "ending";
+
+  const round2StatusInfo: Record<
+    RoundState,
+    { label: string; description: string; color: string; dot: string }
+  > = {
+    waiting: {
+      label: "Ожидание допуска",
+      description:
+        "После завершения первого тура можно определить список допущенных команд.",
+      color: "text-white/60",
+      dot: "bg-white/30",
+    },
+    starting: {
+      label: "Идёт второй тур",
+      description: "Участники проходят задания второго тура.",
       color: "text-[#55A4FE]",
       dot: "animate-pulse bg-[#55A4FE]",
     },
-    blitz: {
-      label: "Идёт блиц",
-      description: "Команды проходят решающий блиц.",
-      color: "text-[#DDA6FF]",
-      dot: "animate-pulse bg-[#DDA6FF]",
-    },
-    finished: {
-      label: "Игра завершена",
-      description: "Все игровые этапы завершены.",
+    ending: {
+      label: "Второй тур завершён",
+      description: "Все задания второго тура завершены.",
       color: "text-[#39E875]",
       dot: "bg-[#39E875]",
     },
   };
 
-  const currentStatus = gameState
-    ? statusInfo[gameState.status]
-    : statusInfo.waiting;
-
-  const canLaunchFirstRound = gameState?.status === "waiting";
-  const isRound1Finished = gameState?.status === "round1_finished";
+  const currentRound2Status = gameState
+    ? round2StatusInfo[gameState.round2_state]
+    : round2StatusInfo.waiting;
 
   return (
     <>
@@ -326,7 +329,7 @@ export default function AdminPage() {
                 {/* Состояние первого тура */}
                 <div className="rounded-2xl border border-[#55A4FE]/15 bg-[#10295A]/80 p-5">
                   <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/45">
-                    Состояние игры
+                    Состояние первого тура
                   </p>
 
                   <div className="mt-3 flex items-center gap-3">
@@ -473,30 +476,18 @@ export default function AdminPage() {
 
                   <div className="mt-3 flex items-center gap-3">
                     <span
-                      className={`h-3 w-3 rounded-full ${
-                        gameState?.status === "round2"
-                          ? "animate-pulse bg-[#55A4FE]"
-                          : gameState?.status === "finished"
-                            ? "bg-[#39E875]"
-                            : "bg-white/30"
-                      }`}
+                      className={`h-3 w-3 rounded-full ${currentRound2Status.dot}`}
                     />
 
-                    <p className="text-2xl font-black text-white/60">
-                      {gameState?.status === "round2"
-                        ? "Идёт второй тур"
-                        : gameState?.status === "finished"
-                          ? "Игра завершена"
-                          : "Ожидание допуска"}
+                    <p
+                      className={`text-2xl font-black ${currentRound2Status.color}`}
+                    >
+                      {currentRound2Status.label}
                     </p>
                   </div>
 
                   <p className="mt-2 text-sm text-white/50">
-                    {gameState?.status === "round2"
-                      ? "Участники проходят задания второго тура."
-                      : gameState?.status === "finished"
-                        ? "Все игровые этапы завершены."
-                        : "После завершения первого тура можно определить список допущенных команд."}
+                    {currentRound2Status.description}
                   </p>
                 </div>
 

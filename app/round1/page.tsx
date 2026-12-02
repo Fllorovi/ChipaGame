@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { zones } from "./zones";
 import { tasks } from "./tasks";
-import { ROUND_SECONDS, computeWaterLevel } from "./constants";
+import { computeWaterLevel } from "./constants";
 import Timer from "./components/Timer";
 import ProgressBar from "./components/ProgressBar";
 import OceanBackground from "./components/OceanBackground";
@@ -40,22 +40,82 @@ export default function RoundOnePage() {
   const [isSubmittingAnswer, setIsSubmittingAnswer] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
 
-  // Таймер первого раунда
-  const [secondsLeft, setSecondsLeft] = useState(ROUND_SECONDS);
+  // Единый таймер первого тура
+  const [round1EndsAt, setRound1EndsAt] = useState<string | null>(null);
+  const [isTimerLoaded, setIsTimerLoaded] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
 
+  // Получаем общее время первого тура с сервера
   useEffect(() => {
-    const id = setInterval(() => {
-      setSecondsLeft((s) => (s > 0 ? s - 1 : 0));
-    }, 1000);
+    async function loadTimer() {
+      try {
+        const response = await fetch("/api/round1/start", {
+          method: "POST",
+        });
 
-    return () => clearInterval(id);
+        const data = await response.json();
+
+        if (!response.ok) {
+          if (data.error === "ROUND1_NOT_AVAILABLE") {
+            window.location.replace("/rating");
+            return;
+          }
+
+          throw new Error(
+            data.error || "Не удалось получить время первого тура"
+          );
+        }
+
+        if (!data.startedAt || !data.endsAt) {
+          throw new Error("Сервер не вернул время начала и окончания тура");
+        }
+
+        setRound1EndsAt(data.endsAt);
+      } catch (error) {
+        console.error("Timer loading error:", error);
+
+        setApiError(
+          error instanceof Error
+            ? error.message
+            : "Не удалось загрузить таймер"
+        );
+      } finally {
+        setIsTimerLoaded(true);
+      }
+    }
+
+    void loadTimer();
   }, []);
 
-  const timeUp = secondsLeft === 0;
+  useEffect(() => {
+    if (!round1EndsAt) return;
+
+    const endTime = new Date(round1EndsAt).getTime();
+
+    function updateTimer() {
+      const remaining = Math.max(
+        0,
+        Math.ceil((endTime - Date.now()) / 1000)
+      );
+
+      setSecondsLeft(remaining);
+    }
+
+    updateTimer();
+
+    const interval = setInterval(updateTimer, 1000);
+
+    return () => clearInterval(interval);
+  }, [round1EndsAt]);
+
+  const timeUp =
+    isTimerLoaded &&
+    round1EndsAt !== null &&
+    secondsLeft === 0;
 
   useEffect(() => {
     if (timeUp) {
-      window.location.href = "/rating";
+      window.location.replace("/rating");
     }
   }, [timeUp]);
 
@@ -70,7 +130,9 @@ export default function RoundOnePage() {
         const contentType = response.headers.get("content-type");
 
         if (!contentType || !contentType.includes("application/json")) {
-          console.warn("API вернул не JSON. Игра запущена без загрузки прошлого прогресса.");
+          console.warn(
+            "API вернул не JSON. Игра запущена без загрузки прошлого прогресса."
+          );
           return;
         }
 
@@ -275,7 +337,7 @@ export default function RoundOnePage() {
   };
 
   const handleEndEarly = () => {
-
+    // Досрочное завершение тура отключено.
   };
 
   const currentDialogues = getDialoguesForPhase();
@@ -304,7 +366,7 @@ export default function RoundOnePage() {
         </div>
       )}
 
-      <Timer secondsLeft={secondsLeft} />
+      <Timer endsAt={round1EndsAt} />
 
       <ProgressBar
         completed={completedZones.length}

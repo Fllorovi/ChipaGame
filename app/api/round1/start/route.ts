@@ -41,7 +41,6 @@ export async function POST() {
     }
 
     return NextResponse.json({
-      status: result.status,
       startedAt: result.round1_started_at,
       endsAt: result.round1_ends_at,
     });
