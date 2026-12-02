@@ -212,8 +212,8 @@ export default function AdminPage() {
     blitz: {
       label: "Идёт блиц",
       description: "Команды проходят решающий блиц.",
-      color: "text-[#DDA6FF]",
-      dot: "animate-pulse bg-[#DDA6FF]",
+      color: "text-[#55A4FE]",
+      dot: "animate-pulse bg-[#55A4FE]",
     },
     finished: {
       label: "Игра завершена",
@@ -239,11 +239,11 @@ export default function AdminPage() {
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,#123968_0%,#091E40_45%,#020619_100%)]" />
 
-          <div className="absolute -left-32 top-[10%] h-80 w-80 animate-pulse rounded-full bg-[#A51E50]/25 blur-[100px]" />
-          <div className="absolute right-[-100px] top-[25%] h-96 w-96 animate-pulse rounded-full bg-[#C52B62]/30 blur-[110px]" />
-          <div className="absolute left-[35%] top-[60%] h-80 w-80 animate-pulse rounded-full bg-[#8F1748]/30 blur-[100px]" />
-          <div className="absolute bottom-[-120px] right-[10%] h-96 w-96 animate-pulse rounded-full bg-[#D43A70]/25 blur-[110px]" />
-          <div className="absolute bottom-[5%] left-[5%] h-72 w-72 animate-pulse rounded-full bg-[#A51E50]/25 blur-[100px]" />
+          <div className="absolute -left-32 top-[10%] h-80 w-80 animate-pulse rounded-full bg-[#123968]/25 blur-[100px]" />
+          <div className="absolute right-[-100px] top-[25%] h-96 w-96 animate-pulse rounded-full bg-[#0B4C91]/30 blur-[110px]" />
+          <div className="absolute left-[35%] top-[60%] h-80 w-80 animate-pulse rounded-full bg-[#0B2D65]/30 blur-[100px]" />
+          <div className="absolute bottom-[-120px] right-[10%] h-96 w-96 animate-pulse rounded-full bg-[#123968]/25 blur-[110px]" />
+          <div className="absolute bottom-[5%] left-[5%] h-72 w-72 animate-pulse rounded-full bg-[#123968]/25 blur-[100px]" />
         </div>
 
         <div className="relative z-10 mx-auto max-w-7xl">
@@ -292,11 +292,11 @@ export default function AdminPage() {
           </nav>
 
           {/* Блоки управления турами */}
-          <div className="mx-auto grid max-w-7xl grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+          <div className="mx-auto grid max-w-7xl grid-cols-1 items-stretch gap-5 md:grid-cols-2 xl:grid-cols-3">
             {/* Первый тур */}
-            <section className="flex flex-col overflow-hidden rounded-3xl border border-[#55A4FE]/20 bg-[#0B1B4D]/80 shadow-[0_15px_50px_rgba(0,0,0,0.2)] backdrop-blur-xl">
-              <div className="border-b border-white/10 px-6 py-5 sm:px-7">
-                <div className="flex items-center justify-between">
+            <section className="flex min-h-[560px] flex-col overflow-hidden rounded-2xl border border-[#5B9FE8]/20 bg-[#0A1B3B]/95 shadow-[0_12px_32px_rgba(0,12,35,0.24)]">
+              <div className="flex min-h-[104px] items-center border-b border-white/[0.08] px-5 py-5 sm:px-6">
+                <div className="flex w-full items-center justify-between gap-4">
                   <div>
                     <p className="text-xs font-black uppercase tracking-[0.25em] text-[#55A4FE]">
                       First round
@@ -307,14 +307,14 @@ export default function AdminPage() {
                     </h2>
                   </div>
 
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#55A4FE]/10 text-[#55A4FE]">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#55A4FE]/30 bg-[#55A4FE]/[0.12] text-[#72B5FF] shadow-[0_4px_14px_rgba(0,132,255,0.12)] transition-colors hover:bg-[#55A4FE]/[0.18] sm:h-16 sm:w-16">
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
                       strokeWidth="1.8"
-                      className="h-6 w-6"
+                      className="h-8 w-8 sm:h-9 sm:w-9"
                     >
                       <path d="M8 5v14l11-7z" />
                     </svg>
@@ -322,9 +322,9 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              <div className="flex flex-1 flex-col space-y-5 p-6 sm:p-7">
+              <div className="flex flex-1 flex-col gap-4 p-4 sm:p-5">
                 {/* Состояние первого тура */}
-                <div className="rounded-2xl border border-[#55A4FE]/15 bg-[#10295A]/80 p-5">
+                <div className="rounded-2xl border border-[#55A4FE]/15 bg-[#10264B]/90 p-5">
                   <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/45">
                     Состояние игры
                   </p>
@@ -345,7 +345,7 @@ export default function AdminPage() {
                 </div>
 
                 {/* Список команд */}
-                <div className="overflow-hidden rounded-2xl border border-[#55A4FE]/15 bg-[#10295A]/70">
+                <div className="overflow-hidden rounded-2xl border border-[#55A4FE]/15 bg-[#10264B]/75">
                   <button
                     type="button"
                     onClick={() => setIsTeamsExpanded(!isTeamsExpanded)}
@@ -417,7 +417,7 @@ export default function AdminPage() {
                     disabled={
                       isLaunching || !canLaunchFirstRound || !gameState
                     }
-                    className="w-full rounded-xl bg-[#0084FF] px-7 py-4 text-base font-bold text-white shadow-lg shadow-blue-500/20 transition-all hover:-translate-y-0.5 hover:bg-[#006FE0] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
+                    className="h-14 w-full rounded-xl bg-[#0084FF] px-5 text-sm font-extrabold tracking-wide text-white shadow-md shadow-blue-950/30 transition-all hover:bg-[#0877DF] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
                   >
                     {isLaunching
                       ? "Запуск..."
@@ -436,9 +436,9 @@ export default function AdminPage() {
             </section>
 
             {/* Второй тур */}
-            <section className="flex flex-col overflow-hidden rounded-3xl border border-[#55A4FE]/20 bg-[#0B1B4D]/80 shadow-[0_15px_50px_rgba(0,0,0,0.2)] backdrop-blur-xl">
-              <div className="border-b border-white/10 px-6 py-5 sm:px-7">
-                <div className="flex items-center justify-between">
+            <section className="flex min-h-[560px] flex-col overflow-hidden rounded-2xl border border-[#5B9FE8]/20 bg-[#0A1B3B]/95 shadow-[0_12px_32px_rgba(0,12,35,0.24)]">
+              <div className="flex min-h-[104px] items-center border-b border-white/[0.08] px-5 py-5 sm:px-6">
+                <div className="flex w-full items-center justify-between gap-4">
                   <div>
                     <p className="text-xs font-black uppercase tracking-[0.25em] text-[#55A4FE]">
                       Second round
@@ -449,14 +449,14 @@ export default function AdminPage() {
                     </h2>
                   </div>
 
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#55A4FE]/10 text-[#55A4FE]">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#55A4FE]/30 bg-[#55A4FE]/[0.12] text-[#72B5FF] shadow-[0_4px_14px_rgba(0,132,255,0.12)] transition-colors hover:bg-[#55A4FE]/[0.18] sm:h-16 sm:w-16">
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
                       strokeWidth="1.8"
-                      className="h-6 w-6"
+                      className="h-8 w-8 sm:h-9 sm:w-9"
                     >
                       <path d="M8 5v14l11-7z" />
                     </svg>
@@ -464,9 +464,9 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              <div className="flex flex-1 flex-col space-y-5 p-6 sm:p-7">
+              <div className="flex flex-1 flex-col gap-4 p-4 sm:p-5">
                 {/* Состояние второго тура */}
-                <div className="rounded-2xl border border-[#55A4FE]/15 bg-[#10295A]/80 p-5">
+                <div className="rounded-2xl border border-[#55A4FE]/15 bg-[#10264B]/90 p-5">
                   <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/45">
                     Состояние второго тура
                   </p>
@@ -501,7 +501,7 @@ export default function AdminPage() {
                 </div>
 
                 {/* Допуск команд */}
-                <div className="rounded-2xl border border-[#55A4FE]/15 bg-[#10295A]/70 p-5">
+                <div className="rounded-2xl border border-[#55A4FE]/15 bg-[#10264B]/75 p-5">
                   <p className="font-bold text-white">
                     Допущенные команды
                   </p>
@@ -535,13 +535,109 @@ export default function AdminPage() {
                     type="button"
                     onClick={() => router.push("/round2-promo")}
                     disabled
-                    className="w-full cursor-not-allowed rounded-xl bg-[#0084FF]/40 px-7 py-4 text-base font-bold text-white/50"
+                    className="h-14 w-full cursor-not-allowed rounded-xl bg-[#0084FF]/40 px-5 text-sm font-extrabold tracking-wide text-white/50"
                   >
                     ЗАПУСТИТЬ ВТОРОЙ ТУР
                   </button>
 
                   <p className="mt-3 text-center text-xs text-white/35">
                     Запуск второго тура будет настроен отдельно.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* Блиц */}
+            <section className="flex min-h-[560px] flex-col overflow-hidden rounded-2xl border border-[#5B9FE8]/20 bg-[#0A1B3B]/95 shadow-[0_12px_32px_rgba(0,12,35,0.24)]">
+              <div className="flex min-h-[104px] items-center border-b border-white/[0.08] px-5 py-5 sm:px-6">
+                <div className="flex w-full items-center justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-black uppercase tracking-[0.25em] text-[#55A4FE]">
+                      Blitz round
+                    </p>
+                    <h2 className="mt-1 text-2xl font-black">Блиц</h2>
+                  </div>
+
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#55A4FE]/30 bg-[#55A4FE]/[0.12] text-[#72B5FF] shadow-[0_4px_14px_rgba(0,132,255,0.12)] transition-colors hover:bg-[#55A4FE]/[0.18] sm:h-16 sm:w-16">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      className="h-8 w-8 sm:h-9 sm:w-9"
+                    >
+                      <path d="M12 3v18M3 12h18" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-1 flex-col gap-4 p-4 sm:p-5">
+                <div className="rounded-2xl border border-[#55A4FE]/15 bg-[#10295A]/80 p-4">
+                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/45">
+                    Состояние блица
+                  </p>
+
+                  <div className="mt-3 flex items-center gap-3">
+                    <span
+                      className={`h-3 w-3 rounded-full ${
+                        gameState?.status === "blitz"
+                          ? "animate-pulse bg-[#55A4FE]"
+                          : gameState?.status === "finished"
+                            ? "bg-[#39E875]"
+                            : "bg-white/30"
+                      }`}
+                    />
+                    <p className="text-xl font-black text-white/70">
+                      {gameState?.status === "blitz"
+                        ? "Блиц проходит"
+                        : gameState?.status === "finished"
+                          ? "Игра завершена"
+                          : "Ожидание результатов"}
+                    </p>
+                  </div>
+
+                  <p className="mt-2 text-sm text-white/50">
+                    Список участников блица будет определён после подведения итогов второго тура.
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-[#55A4FE]/15 bg-[#10264B]/75 p-4">
+                  <p className="font-bold text-white">
+                    Команды, проходящие в блиц
+                  </p>
+                  <p className="mt-1 text-xs text-white/45">
+                    Заглушка списка — данные добавят после второго тура.
+                  </p>
+
+                  <div className="mt-3 space-y-2">
+                    {[1, 2, 3].map((place) => (
+                      <div
+                        key={place}
+                        className="flex items-center gap-3 rounded-xl border border-dashed border-white/10 bg-white/[0.03] px-3 py-3"
+                      >
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#55A4FE]/10 text-xs font-black text-[#55A4FE]">
+                          {place}
+                        </span>
+                        <span className="text-sm text-white/40">
+                          Ожидает результатов второго тура
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-auto border-t border-white/10 pt-4">
+                  <Link
+                    href="/round-blitz"
+                    className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#0084FF] px-5 text-sm font-extrabold tracking-wide text-white shadow-md shadow-blue-950/30 transition-colors hover:bg-[#006FE0]"
+                  >
+                    ОТКРЫТЬ БЛИЦ
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                  <p className="mt-3 text-center text-xs text-white/35">
+                    Состав команд пока отображается как заглушка.
                   </p>
                 </div>
               </div>

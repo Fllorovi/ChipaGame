@@ -271,10 +271,10 @@ export default function AdminTeamsPage() {
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,#123968_0%,#091E40_45%,#020619_100%)]" />
 
-          <div className="absolute -left-32 top-[10%] h-80 w-80 animate-pulse rounded-full bg-[#A51E50]/25 blur-[100px]" />
-          <div className="absolute right-[-100px] top-[25%] h-96 w-96 animate-pulse rounded-full bg-[#C52B62]/30 blur-[110px]" />
-          <div className="absolute left-[35%] top-[60%] h-80 w-80 animate-pulse rounded-full bg-[#8F1748]/30 blur-[100px]" />
-          <div className="absolute bottom-[-120px] right-[10%] h-96 w-96 animate-pulse rounded-full bg-[#D43A70]/25 blur-[110px]" />
+          <div className="absolute -left-32 top-[10%] h-80 w-80 animate-pulse rounded-full bg-[#123968]/25 blur-[100px]" />
+          <div className="absolute right-[-100px] top-[25%] h-96 w-96 animate-pulse rounded-full bg-[#0B4C91]/30 blur-[110px]" />
+          <div className="absolute left-[35%] top-[60%] h-80 w-80 animate-pulse rounded-full bg-[#0B2D65]/30 blur-[100px]" />
+          <div className="absolute bottom-[-120px] right-[10%] h-96 w-96 animate-pulse rounded-full bg-[#123968]/25 blur-[110px]" />
         </div>
 
         <div className="relative z-10 mx-auto max-w-7xl">
