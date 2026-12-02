@@ -24,6 +24,12 @@ interface GameState {
   launch_at: string | null;
 }
 
+interface TeamModal {
+  title: string;
+  teams: Team[];
+  emptyMessage?: string;
+}
+
 export default function AdminPage() {
   const router = useRouter();
 
@@ -32,7 +38,8 @@ export default function AdminPage() {
 
   const [isChecking, setIsChecking] = useState(true);
   const [isLaunching, setIsLaunching] = useState(false);
-  const [isTeamsExpanded, setIsTeamsExpanded] = useState(false);
+
+  const [teamModal, setTeamModal] = useState<TeamModal | null>(null);
 
   const [error, setError] = useState("");
 
@@ -123,9 +130,25 @@ export default function AdminPage() {
     };
   }, [router]);
 
-  
-async function handleLaunchGame() {
-  if (isLaunching || gameState?.round1_state !== "waiting") return;
+  // Закрытие модального окна клавишей Escape
+  useEffect(() => {
+    if (!teamModal) return;
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setTeamModal(null);
+      }
+    }
+
+    window.addEventListener("keydown", handleEscape);
+
+    return () => {
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [teamModal]);
+
+  async function handleLaunchGame() {
+    if (isLaunching || gameState?.status !== "waiting") return;
 
   setIsLaunching(true);
   setError("");
@@ -221,9 +244,15 @@ async function handleLaunchGame() {
       color: "text-[#55A4FE]",
       dot: "animate-pulse bg-[#55A4FE]",
     },
-    ending: {
-      label: "Второй тур завершён",
-      description: "Все задания второго тура завершены.",
+    blitz: {
+      label: "Идёт блиц",
+      description: "Команды проходят решающий блиц.",
+      color: "text-[#55A4FE]",
+      dot: "animate-pulse bg-[#55A4FE]",
+    },
+    finished: {
+      label: "Игра завершена",
+      description: "Все игровые этапы завершены.",
       color: "text-[#39E875]",
       dot: "bg-[#39E875]",
     },
@@ -242,11 +271,11 @@ async function handleLaunchGame() {
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,#123968_0%,#091E40_45%,#020619_100%)]" />
 
-          <div className="absolute -left-32 top-[10%] h-80 w-80 animate-pulse rounded-full bg-[#A51E50]/25 blur-[100px]" />
-          <div className="absolute right-[-100px] top-[25%] h-96 w-96 animate-pulse rounded-full bg-[#C52B62]/30 blur-[110px]" />
-          <div className="absolute left-[35%] top-[60%] h-80 w-80 animate-pulse rounded-full bg-[#8F1748]/30 blur-[100px]" />
-          <div className="absolute bottom-[-120px] right-[10%] h-96 w-96 animate-pulse rounded-full bg-[#D43A70]/25 blur-[110px]" />
-          <div className="absolute bottom-[5%] left-[5%] h-72 w-72 animate-pulse rounded-full bg-[#A51E50]/25 blur-[100px]" />
+          <div className="absolute -left-32 top-[10%] h-80 w-80 animate-pulse rounded-full bg-[#123968]/25 blur-[100px]" />
+          <div className="absolute right-[-100px] top-[25%] h-96 w-96 animate-pulse rounded-full bg-[#0B4C91]/30 blur-[110px]" />
+          <div className="absolute left-[35%] top-[60%] h-80 w-80 animate-pulse rounded-full bg-[#0B2D65]/30 blur-[100px]" />
+          <div className="absolute bottom-[-120px] right-[10%] h-96 w-96 animate-pulse rounded-full bg-[#123968]/25 blur-[110px]" />
+          <div className="absolute bottom-[5%] left-[5%] h-72 w-72 animate-pulse rounded-full bg-[#123968]/25 blur-[100px]" />
         </div>
 
         <div className="relative z-10 mx-auto max-w-7xl">
@@ -294,12 +323,13 @@ async function handleLaunchGame() {
             </Link>
           </nav>
 
-          {/* Блоки управления турами */}
-          <div className="mx-auto grid max-w-7xl grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+          {/* Карточки игровых этапов */}
+          <div className="mx-auto grid max-w-7xl grid-cols-1 items-stretch gap-5 md:grid-cols-2 xl:grid-cols-3">
+
             {/* Первый тур */}
-            <section className="flex flex-col overflow-hidden rounded-3xl border border-[#55A4FE]/20 bg-[#0B1B4D]/80 shadow-[0_15px_50px_rgba(0,0,0,0.2)] backdrop-blur-xl">
-              <div className="border-b border-white/10 px-6 py-5 sm:px-7">
-                <div className="flex items-center justify-between">
+            <section className="flex min-h-[560px] flex-col overflow-hidden rounded-2xl border border-[#5B9FE8]/20 bg-[#0A1B3B]/95 shadow-[0_12px_32px_rgba(0,12,35,0.24)]">
+              <div className="flex min-h-[104px] items-center border-b border-white/[0.08] px-5 py-5 sm:px-6">
+                <div className="flex w-full items-center justify-between gap-4">
                   <div>
                     <p className="text-xs font-black uppercase tracking-[0.25em] text-[#55A4FE]">
                       First round
@@ -310,14 +340,14 @@ async function handleLaunchGame() {
                     </h2>
                   </div>
 
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#55A4FE]/10 text-[#55A4FE]">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#55A4FE]/30 bg-[#55A4FE]/[0.12] text-[#72B5FF] shadow-[0_4px_14px_rgba(0,132,255,0.12)] sm:h-16 sm:w-16">
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
                       strokeWidth="1.8"
-                      className="h-6 w-6"
+                      className="h-8 w-8 sm:h-9 sm:w-9"
                     >
                       <path d="M8 5v14l11-7z" />
                     </svg>
@@ -325,9 +355,9 @@ async function handleLaunchGame() {
                 </div>
               </div>
 
-              <div className="flex flex-1 flex-col space-y-5 p-6 sm:p-7">
+              <div className="flex flex-1 flex-col gap-4 p-4 sm:p-5">
                 {/* Состояние первого тура */}
-                <div className="rounded-2xl border border-[#55A4FE]/15 bg-[#10295A]/80 p-5">
+                <div className="rounded-2xl border border-[#55A4FE]/15 bg-[#10264B]/90 p-5">
                   <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/45">
                     Состояние первого тура
                   </p>
@@ -347,64 +377,32 @@ async function handleLaunchGame() {
                   </p>
                 </div>
 
-                {/* Список команд */}
-                <div className="overflow-hidden rounded-2xl border border-[#55A4FE]/15 bg-[#10295A]/70">
-                  <button
-                    type="button"
-                    onClick={() => setIsTeamsExpanded(!isTeamsExpanded)}
-                    className="flex w-full items-center justify-between px-5 py-4 text-left transition-colors hover:bg-[#55A4FE]/10"
-                  >
-                    <div>
-                      <p className="font-bold text-white">
-                        Список команд
-                      </p>
+                {/* Кнопка списка команд */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTeamModal({
+                      title: "Команды первого тура",
+                      teams,
+                      emptyMessage: "Пока нет зарегистрированных команд.",
+                    })
+                  }
+                  className="group flex w-full items-center justify-between rounded-2xl border border-[#55A4FE]/20 bg-[#10264B]/75 px-5 py-5 text-left transition-all hover:border-[#55A4FE]/50 hover:bg-[#15345F]"
+                >
+                  <div>
+                    <p className="font-bold text-white">
+                      Показать список команд
+                    </p>
 
-                      <p className="mt-1 text-xs text-white/45">
-                        Зарегистрировано: {teams.length}
-                      </p>
-                    </div>
+                    <p className="mt-1 text-sm text-white/45">
+                      Зарегистрировано: {teams.length}
+                    </p>
+                  </div>
 
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      className={`h-5 w-5 text-[#55A4FE] transition-transform duration-300 ${
-                        isTeamsExpanded ? "rotate-180" : ""
-                      }`}
-                    >
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
-                  </button>
-
-                  {isTeamsExpanded && (
-                    <div className="max-h-72 overflow-y-auto border-t border-white/10">
-                      {teams.length === 0 ? (
-                        <p className="px-5 py-6 text-sm text-white/40">
-                          Пока нет зарегистрированных команд.
-                        </p>
-                      ) : (
-                        <div className="divide-y divide-white/[0.06]">
-                          {teams.map((team, index) => (
-                            <div
-                              key={team.id}
-                              className="flex items-center gap-4 px-5 py-3"
-                            >
-                              <span className="text-xs font-black text-[#55A4FE]">
-                                {String(index + 1).padStart(2, "0")}
-                              </span>
-
-                              <span className="font-semibold text-white">
-                                {team.name}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#55A4FE]/20 bg-[#55A4FE]/10 text-[#55A4FE] transition-transform group-hover:translate-x-1">
+                    →
+                  </span>
+                </button>
 
                 {error && (
                   <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-400">
@@ -420,7 +418,7 @@ async function handleLaunchGame() {
                     disabled={
                       isLaunching || !canLaunchFirstRound || !gameState
                     }
-                    className="w-full rounded-xl bg-[#0084FF] px-7 py-4 text-base font-bold text-white shadow-lg shadow-blue-500/20 transition-all hover:-translate-y-0.5 hover:bg-[#006FE0] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
+                    className="h-14 w-full rounded-xl bg-[#0084FF] px-5 text-sm font-extrabold tracking-wide text-white shadow-md shadow-blue-950/30 transition-all hover:bg-[#0877DF] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
                   >
                     {isLaunching
                       ? "Запуск..."
@@ -439,9 +437,9 @@ async function handleLaunchGame() {
             </section>
 
             {/* Второй тур */}
-            <section className="flex flex-col overflow-hidden rounded-3xl border border-[#55A4FE]/20 bg-[#0B1B4D]/80 shadow-[0_15px_50px_rgba(0,0,0,0.2)] backdrop-blur-xl">
-              <div className="border-b border-white/10 px-6 py-5 sm:px-7">
-                <div className="flex items-center justify-between">
+            <section className="flex min-h-[560px] flex-col overflow-hidden rounded-2xl border border-[#5B9FE8]/20 bg-[#0A1B3B]/95 shadow-[0_12px_32px_rgba(0,12,35,0.24)]">
+              <div className="flex min-h-[104px] items-center border-b border-white/[0.08] px-5 py-5 sm:px-6">
+                <div className="flex w-full items-center justify-between gap-4">
                   <div>
                     <p className="text-xs font-black uppercase tracking-[0.25em] text-[#55A4FE]">
                       Second round
@@ -452,14 +450,14 @@ async function handleLaunchGame() {
                     </h2>
                   </div>
 
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#55A4FE]/10 text-[#55A4FE]">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#55A4FE]/30 bg-[#55A4FE]/[0.12] text-[#72B5FF] shadow-[0_4px_14px_rgba(0,132,255,0.12)] sm:h-16 sm:w-16">
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
                       strokeWidth="1.8"
-                      className="h-6 w-6"
+                      className="h-8 w-8 sm:h-9 sm:w-9"
                     >
                       <path d="M8 5v14l11-7z" />
                     </svg>
@@ -467,9 +465,9 @@ async function handleLaunchGame() {
                 </div>
               </div>
 
-              <div className="flex flex-1 flex-col space-y-5 p-6 sm:p-7">
+              <div className="flex flex-1 flex-col gap-4 p-4 sm:p-5">
                 {/* Состояние второго тура */}
-                <div className="rounded-2xl border border-[#55A4FE]/15 bg-[#10295A]/80 p-5">
+                <div className="rounded-2xl border border-[#55A4FE]/15 bg-[#10264B]/90 p-5">
                   <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/45">
                     Состояние второго тура
                   </p>
@@ -492,7 +490,7 @@ async function handleLaunchGame() {
                 </div>
 
                 {/* Допуск команд */}
-                <div className="rounded-2xl border border-[#55A4FE]/15 bg-[#10295A]/70 p-5">
+                <div className="rounded-2xl border border-[#55A4FE]/15 bg-[#10264B]/75 p-5">
                   <p className="font-bold text-white">
                     Допущенные команды
                   </p>
@@ -526,13 +524,119 @@ async function handleLaunchGame() {
                     type="button"
                     onClick={() => router.push("/round2-promo")}
                     disabled
-                    className="w-full cursor-not-allowed rounded-xl bg-[#0084FF]/40 px-7 py-4 text-base font-bold text-white/50"
+                    className="h-14 w-full cursor-not-allowed rounded-xl bg-[#0084FF]/40 px-5 text-sm font-extrabold tracking-wide text-white/50"
                   >
                     ЗАПУСТИТЬ ВТОРОЙ ТУР
                   </button>
 
                   <p className="mt-3 text-center text-xs text-white/35">
                     Запуск второго тура будет настроен отдельно.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* Блиц */}
+            <section className="flex min-h-[560px] flex-col overflow-hidden rounded-2xl border border-[#5B9FE8]/20 bg-[#0A1B3B]/95 shadow-[0_12px_32px_rgba(0,12,35,0.24)]">
+              <div className="flex min-h-[104px] items-center border-b border-white/[0.08] px-5 py-5 sm:px-6">
+                <div className="flex w-full items-center justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-black uppercase tracking-[0.25em] text-[#55A4FE]">
+                      Blitz round
+                    </p>
+
+                    <h2 className="mt-1 text-2xl font-black">
+                      Блиц
+                    </h2>
+                  </div>
+
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#55A4FE]/30 bg-[#55A4FE]/[0.12] text-[#72B5FF] shadow-[0_4px_14px_rgba(0,132,255,0.12)] sm:h-16 sm:w-16">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      className="h-8 w-8 sm:h-9 sm:w-9"
+                    >
+                      <path d="M12 3v18M3 12h18" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-1 flex-col gap-4 p-4 sm:p-5">
+                {/* Состояние блица */}
+                <div className="rounded-2xl border border-[#55A4FE]/15 bg-[#10295A]/80 p-4">
+                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/45">
+                    Состояние блица
+                  </p>
+
+                  <div className="mt-3 flex items-center gap-3">
+                    <span
+                      className={`h-3 w-3 rounded-full ${
+                        gameState?.status === "blitz"
+                          ? "animate-pulse bg-[#55A4FE]"
+                          : gameState?.status === "finished"
+                            ? "bg-[#39E875]"
+                            : "bg-white/30"
+                      }`}
+                    />
+
+                    <p className="text-xl font-black text-white/70">
+                      {gameState?.status === "blitz"
+                        ? "Блиц проходит"
+                        : gameState?.status === "finished"
+                          ? "Игра завершена"
+                          : "Ожидание результатов"}
+                    </p>
+                  </div>
+
+                  <p className="mt-2 text-sm text-white/50">
+                    Список участников блица будет определён после подведения итогов второго тура.
+                  </p>
+                </div>
+
+                {/* Кнопка списка команд блица */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTeamModal({
+                      title: "Команды блица",
+                      teams: [],
+                      emptyMessage:
+                        "Состав команд для блица появится после завершения второго тура.",
+                    })
+                  }
+                  className="group flex w-full items-center justify-between rounded-2xl border border-[#55A4FE]/20 bg-[#10264B]/75 px-5 py-5 text-left transition-all hover:border-[#55A4FE]/50 hover:bg-[#15345F]"
+                >
+                  <div>
+                    <p className="font-bold text-white">
+                      Показать список команд
+                    </p>
+
+                    <p className="mt-1 text-sm text-white/45">
+                      Состав участников блица
+                    </p>
+                  </div>
+
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#55A4FE]/20 bg-[#55A4FE]/10 text-[#55A4FE] transition-transform group-hover:translate-x-1">
+                    →
+                  </span>
+                </button>
+
+                {/* Открытие блица */}
+                <div className="mt-auto border-t border-white/10 pt-4">
+                  <Link
+                    href="/round-blitz"
+                    className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#0084FF] px-5 text-sm font-extrabold tracking-wide text-white shadow-md shadow-blue-950/30 transition-colors hover:bg-[#006FE0]"
+                  >
+                    ОТКРЫТЬ БЛИЦ
+                    <span aria-hidden="true">→</span>
+                  </Link>
+
+                  <p className="mt-3 text-center text-xs text-white/35">
+                    Состав команд пока отображается как заглушка.
                   </p>
                 </div>
               </div>
@@ -546,6 +650,96 @@ async function handleLaunchGame() {
           </div>
         </div>
       </main>
+
+      {/* Модальное окно со списком команд */}
+      {teamModal && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#020817]/80 px-4 py-6 backdrop-blur-sm"
+          onClick={() => setTeamModal(null)}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="team-modal-title"
+            onClick={(event) => event.stopPropagation()}
+            className="relative w-full max-w-xl overflow-hidden rounded-3xl border border-[#55A4FE]/25 bg-gradient-to-br from-[#142D53] to-[#091A36] shadow-[0_25px_100px_rgba(0,0,0,0.6)]"
+          >
+            {/* Заголовок окна */}
+            <div className="flex items-center justify-between border-b border-white/10 px-6 py-5 sm:px-7">
+              <div>
+                <p className="text-xs font-black uppercase tracking-[0.25em] text-[#55A4FE]">
+                  CHIPAGAME / TEAMS
+                </p>
+
+                <h2
+                  id="team-modal-title"
+                  className="mt-2 text-xl font-black text-white sm:text-2xl"
+                >
+                  {teamModal.title}
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setTeamModal(null)}
+                aria-label="Закрыть окно"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-xl text-white/60 transition-colors hover:border-white/20 hover:bg-white/10 hover:text-white"
+              >
+                ×
+              </button>
+            </div>
+
+            {/* Содержимое окна */}
+            <div className="max-h-[70vh] overflow-y-auto p-5 sm:p-7">
+              {teamModal.teams.length > 0 ? (
+                <div className="space-y-2">
+                  {teamModal.teams.map((team, index) => (
+                    <div
+                      key={team.id}
+                      className="flex items-center gap-4 rounded-xl border border-[#55A4FE]/10 bg-[#0B1D3A]/70 px-4 py-3 transition-colors hover:bg-[#12305A]"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#55A4FE]/10 text-sm font-black text-[#55A4FE]">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+
+                      <span className="font-semibold text-white">
+                        {team.name}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center py-10 text-center">
+                  <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-[#55A4FE]/20 bg-[#55A4FE]/10 text-3xl text-[#55A4FE]">
+                    ?
+                  </div>
+
+                  <p className="max-w-sm text-sm leading-6 text-white/55">
+                    {teamModal.emptyMessage}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Нижняя панель окна */}
+            <div className="border-t border-white/10 px-6 py-4 sm:px-7">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-white/35">
+                  Команд: {teamModal.teams.length}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => setTeamModal(null)}
+                  className="rounded-xl bg-[#087CE8] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#0069CE]"
+                >
+                  Закрыть
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
 
       <Footer />
     </>
