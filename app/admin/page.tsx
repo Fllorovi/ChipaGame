@@ -19,6 +19,14 @@ type RoundState = "waiting" | "starting" | "ending";
 
 interface GameState {
   id: number;
+  status:
+  | "waiting"
+  | "starting"
+  | "round1"
+  | "round1_finished"
+  | "round2"
+  | "blitz"
+  | "finished";
   round1_state: RoundState;
   round2_state: RoundState;
   launch_at: string | null;
@@ -81,7 +89,7 @@ export default function AdminPage() {
 
         supabase
           .from("game_state")
-          .select("id, round1_state, round2_state, launch_at")
+          .select("id, status, round1_state, round2_state, launch_at")
           .eq("id", 1)
           .single(),
       ]);
@@ -150,41 +158,41 @@ export default function AdminPage() {
   async function handleLaunchGame() {
     if (isLaunching || gameState?.status !== "waiting") return;
 
-  setIsLaunching(true);
-  setError("");
+    setIsLaunching(true);
+    setError("");
 
-  const supabase = createClient();
-  const launchAt = new Date(Date.now() + 3000).toISOString();
+    const supabase = createClient();
+    const launchAt = new Date(Date.now() + 3000).toISOString();
 
-  const { data, error: launchError } = await supabase
-    .from("game_state")
-    .update({
-      round1_state: "starting",
-      round1_started_at: null,
-      round1_ends_at: null,
-      launch_at: launchAt,
-    })
-    .eq("id", 1)
-    .eq("round1_state", "waiting")
-    .select("id, round1_state, round2_state, launch_at")
-    .maybeSingle();
+    const { data, error: launchError } = await supabase
+      .from("game_state")
+      .update({
+        round1_state: "starting",
+        round1_started_at: null,
+        round1_ends_at: null,
+        launch_at: launchAt,
+      })
+      .eq("id", 1)
+      .eq("round1_state", "waiting")
+      .select("id, status, round1_state, round2_state, launch_at")
+      .maybeSingle();
 
-  if (launchError) {
-    console.error("Game launch error:", launchError);
-    setError("Не удалось запустить первый тур.");
+    if (launchError) {
+      console.error("Game launch error:", launchError);
+      setError("Не удалось запустить первый тур.");
+      setIsLaunching(false);
+      return;
+    }
+
+    if (!data) {
+      setError("Первый тур уже запускается или его состояние изменилось.");
+      setIsLaunching(false);
+      return;
+    }
+
+    setGameState(data as GameState);
     setIsLaunching(false);
-    return;
   }
-
-  if (!data) {
-    setError("Первый тур уже запускается или его состояние изменилось.");
-    setIsLaunching(false);
-    return;
-  }
-
-  setGameState(data as GameState);
-  setIsLaunching(false);
-}
 
 
   if (isChecking) {
@@ -228,35 +236,29 @@ export default function AdminPage() {
   const isRound1Finished = gameState?.round1_state === "ending";
 
   const round2StatusInfo: Record<
-    RoundState,
-    { label: string; description: string; color: string; dot: string }
-  > = {
-    waiting: {
-      label: "Ожидание допуска",
-      description:
-        "После завершения первого тура можно определить список допущенных команд.",
-      color: "text-white/60",
-      dot: "bg-white/30",
-    },
-    starting: {
-      label: "Идёт второй тур",
-      description: "Участники проходят задания второго тура.",
-      color: "text-[#55A4FE]",
-      dot: "animate-pulse bg-[#55A4FE]",
-    },
-    blitz: {
-      label: "Идёт блиц",
-      description: "Команды проходят решающий блиц.",
-      color: "text-[#55A4FE]",
-      dot: "animate-pulse bg-[#55A4FE]",
-    },
-    finished: {
-      label: "Игра завершена",
-      description: "Все игровые этапы завершены.",
-      color: "text-[#39E875]",
-      dot: "bg-[#39E875]",
-    },
-  };
+  RoundState,
+  { label: string; description: string; color: string; dot: string }
+> = {
+  waiting: {
+    label: "Ожидание допуска",
+    description:
+      "После завершения первого тура можно определить список допущенных команд.",
+    color: "text-white/60",
+    dot: "bg-white/30",
+  },
+  starting: {
+    label: "Идёт второй тур",
+    description: "Участники проходят задания второго тура.",
+    color: "text-[#55A4FE]",
+    dot: "animate-pulse bg-[#55A4FE]",
+  },
+  ending: {
+    label: "Второй тур завершён",
+    description: "Второй тур завершён. Можно переходить к следующему этапу.",
+    color: "text-[#39E875]",
+    dot: "bg-[#39E875]",
+  },
+};
 
   const currentRound2Status = gameState
     ? round2StatusInfo[gameState.round2_state]
@@ -574,13 +576,12 @@ export default function AdminPage() {
 
                   <div className="mt-3 flex items-center gap-3">
                     <span
-                      className={`h-3 w-3 rounded-full ${
-                        gameState?.status === "blitz"
+                      className={`h-3 w-3 rounded-full ${gameState?.status === "blitz"
                           ? "animate-pulse bg-[#55A4FE]"
                           : gameState?.status === "finished"
                             ? "bg-[#39E875]"
                             : "bg-white/30"
-                      }`}
+                        }`}
                     />
 
                     <p className="text-xl font-black text-white/70">
