@@ -25,6 +25,30 @@ export async function POST() {
     if (error) {
       console.error("Round 1 start error:", error);
 
+      if (error.message.includes("ROUND1_ALREADY_FINISHED")) {
+        return NextResponse.json(
+          {
+            error: "ROUND1_ALREADY_FINISHED",
+            message: "Вы уже завершили участие в первом туре",
+          },
+          { status: 403 }
+        );
+      }
+
+      if (error.message.includes("TEAM_NOT_FOUND")) {
+        return NextResponse.json(
+          { error: "Команда не найдена" },
+          { status: 404 }
+        );
+      }
+
+      if (error.message.includes("ROUND1_NOT_AVAILABLE")) {
+        return NextResponse.json(
+          { error: "ROUND1_NOT_AVAILABLE" },
+          { status: 409 }
+        );
+      }
+
       return NextResponse.json(
         { error: error.message },
         { status: 400 }

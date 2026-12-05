@@ -60,6 +60,7 @@ const leaderStyles = {
 
 export default function RatingPage() {
     const [rating, setRating] = useState<RatingTeam[]>([]);
+    const [round1State, setRound1State] = useState("");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
@@ -77,6 +78,7 @@ export default function RatingPage() {
             const data = await response.json();
 
             setRating(data.rating ?? []);
+            setRound1State(data.round1State ?? "");
         } catch {
             setError("Не удалось загрузить рейтинг. Попробуйте ещё раз.");
         } finally {
@@ -92,6 +94,9 @@ export default function RatingPage() {
     const hasResults = rating.some(
         (team) => team.round1CorrectAnswers > 0
     );
+
+    // Пьедестал появляется только после завершения первого тура.
+    const showRound1Podium = round1State === "ending" && hasResults;
 
     // Второе место слева, первое по центру, третье справа.
     const podiumTeams = [
@@ -177,7 +182,7 @@ export default function RatingPage() {
                     {!loading &&
                         !error &&
                         rating.length > 0 &&
-                        hasResults && (
+                        showRound1Podium && (
                             <div className="mb-12 grid grid-cols-3 items-end gap-3 sm:gap-6">
                                 {podiumTeams.map((team, index) => {
                                     if (!team) {

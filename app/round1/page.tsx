@@ -103,7 +103,10 @@ export default function RoundOnePage() {
         const timerData = await timerResponse.json();
 
         if (!timerResponse.ok) {
-          if (timerData.error === "ROUND1_NOT_AVAILABLE") {
+          if (
+            timerData.error === "ROUND1_NOT_AVAILABLE" ||
+            timerData.error === "ROUND1_ALREADY_FINISHED"
+          ) {
             setIsRedirecting(true);
             window.location.replace("/rating");
             return;
@@ -113,6 +116,8 @@ export default function RoundOnePage() {
             timerData.error || "Не удалось получить время первого тура"
           );
         }
+
+
 
         if (!timerData.startedAt || !timerData.endsAt) {
           throw new Error(
