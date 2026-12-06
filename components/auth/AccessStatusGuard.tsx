@@ -47,9 +47,12 @@ export default function AccessStatusGuard() {
           return;
         }
 
-        // Если доступ восстановлен, возвращаем команду в лобби.
-        if (pathname === "/access-denied") {
-          router.replace("/lobby");
+        if (team.access_status === "approved") {
+          if (pathname !== "/lobby") {
+            router.replace("/lobby");
+          }
+
+          return;
         }
       } catch (error) {
         console.error("Access status check error:", error);
