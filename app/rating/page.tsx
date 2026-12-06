@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -64,10 +63,13 @@ export default function RatingPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
-    async function loadRating() {
+    const loadRating = useCallback(async (silent = false) => {
         try {
-            setLoading(true);
-            setError("");
+            // При автоматическом обновлении не показываем экран загрузки.
+            if (!silent) {
+                setLoading(true);
+                setError("");
+            }
 
             const response = await fetch("/api/rating");
 
@@ -79,16 +81,28 @@ export default function RatingPage() {
 
             setRating(data.rating ?? []);
             setRound1State(data.round1State ?? "");
+            setError("");
         } catch {
             setError("Не удалось загрузить рейтинг. Попробуйте ещё раз.");
         } finally {
-            setLoading(false);
+            if (!silent) {
+                setLoading(false);
+            }
         }
-    }
-
-    useEffect(() => {
-        loadRating();
     }, []);
+
+    // Первоначальная загрузка и автоматическое обновление каждые 5 секунд.
+    useEffect(() => {
+        void loadRating();
+
+        const interval = window.setInterval(() => {
+            void loadRating(true);
+        }, 5000);
+
+        return () => {
+            window.clearInterval(interval);
+        };
+    }, [loadRating]);
 
     // Проверяем, появились ли результаты первого тура.
     const hasResults = rating.some(
@@ -167,7 +181,7 @@ export default function RatingPage() {
                         </div>
 
                         <button
-                            onClick={loadRating}
+                            onClick={() => void loadRating()}
                             disabled={loading}
                             className="flex items-center gap-3 rounded-xl border border-[#55A4FE]/40 bg-[#55A4FE]/10 px-5 py-3 text-sm font-bold text-[#ABD2FB] transition hover:-translate-y-1 hover:bg-[#55A4FE]/20 disabled:cursor-not-allowed disabled:opacity-50"
                         >
@@ -262,7 +276,7 @@ export default function RatingPage() {
                             </p>
 
                             <button
-                                onClick={loadRating}
+                                onClick={() => void loadRating()}
                                 className="mt-6 rounded-xl bg-[#55A4FE] px-6 py-3 font-bold text-[#000C3A] transition hover:bg-[#78B7FF]"
                             >
                                 Повторить
