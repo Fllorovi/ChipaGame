@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import DisqualificationGuard from "@/components/auth/DisqualificationGuard";
+import AccessStatusGuard from "@/components/auth/AccessStatusGuard";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -19,6 +20,7 @@ export default function RootLayout({
     <html lang="ru">
       <body>
         <DisqualificationGuard />
+        <AccessStatusGuard />
         {children}
       </body>
     </html>
