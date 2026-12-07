@@ -18,7 +18,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Проверяем, что команда существует и не завершила тур индивидуально
     const { data: team, error: teamError } = await supabase
       .from("teams")
       .select("round1_finished_at")
@@ -27,7 +26,6 @@ export async function POST(request: Request) {
 
     if (teamError) {
       console.error("Team state error:", teamError);
-
       return NextResponse.json(
         { error: "Не удалось проверить состояние команды" },
         { status: 500 }
@@ -48,7 +46,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Проверяем состояние общего первого тура и время его окончания
     const { data: game, error: gameError } = await supabase
       .from("game_state")
       .select("round1_state, round1_ends_at")
@@ -57,7 +54,6 @@ export async function POST(request: Request) {
 
     if (gameError || !game) {
       console.error("Game state error:", gameError);
-
       return NextResponse.json(
         { error: "Не удалось проверить состояние игры" },
         { status: 500 }
@@ -82,7 +78,6 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-
     const zoneId = Number(body.zoneId);
     const answers = body.answers;
 
@@ -96,24 +91,37 @@ export async function POST(request: Request) {
     if (
       !answers ||
       typeof answers !== "object" ||
-      Array.isArray(answers) ||
-      !["a", "b", "c"].every(
-        (key) =>
-          typeof answers[key] === "string" &&
-          answers[key].trim().length > 0
-      )
+      Array.isArray(answers)
     ) {
       return NextResponse.json(
-        { error: "Необходимо заполнить все три ответа" },
+        { error: "Некорректный формат ответов" },
         { status: 400 }
       );
     }
 
-    const cleanAnswers = {
-      a: answers.a.trim(),
-      b: answers.b.trim(),
-      c: answers.c.trim(),
-    };
+    const cleanAnswers: Record<string, string> = {};
+
+    for (const [key, value] of Object.entries(answers)) {
+      if (
+        !key.trim() ||
+        typeof value !== "string" ||
+        !value.trim()
+      ) {
+        return NextResponse.json(
+          { error: "Все поля ответа должны быть заполнены" },
+          { status: 400 }
+        );
+      }
+
+      cleanAnswers[key] = value.trim();
+    }
+
+    if (Object.keys(cleanAnswers).length === 0) {
+      return NextResponse.json(
+        { error: "Необходимо заполнить ответы" },
+        { status: 400 }
+      );
+    }
 
     const { data, error } = await supabase.rpc(
       "submit_round1_text_answer",

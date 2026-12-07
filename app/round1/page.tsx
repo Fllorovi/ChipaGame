@@ -1,6 +1,7 @@
 
 "use client";
-import { useEffect, useState } from "react";
+
+import { useEffect, useMemo, useState } from "react";
 import { zones } from "./zones";
 import { tasks } from "./tasks";
 import { computeWaterLevel } from "./constants";
@@ -21,18 +22,44 @@ type SavedAnswer = {
   is_correct: boolean;
 };
 
-export default function RoundOnePage() {
+type DatabaseQuestion = {
+  id: string;
+  prompt?: string;
+  placeholder?: string;
+};
 
+type DatabaseTask = {
+  zone_id: number;
+  title: string;
+  description: string;
+  questions: DatabaseQuestion[];
+  is_active: boolean;
+};
+
+export default function RoundOnePage() {
   const [selectedZone, setSelectedZone] = useState<number | null>(null);
-  const [unlockedZones, setUnlockedZones] = useState<number[]>([0]);
+
+  const [databaseTasks, setDatabaseTasks] = useState<
+    Record<number, DatabaseTask>
+  >({});
+
+  const [unlockedZones, setUnlockedZones] = useState<number[]>([]);
   const [completedZones, setCompletedZones] = useState<number[]>([]);
   const [failedZones, setFailedZones] = useState<number[]>([]);
 
-  const [modalState, setModalState] = useState<"none" | "dialogue" | "task">("none");
-  const [dialoguePhase, setDialoguePhase] = useState<"intro" | "post">("intro");
+  const [modalState, setModalState] = useState<
+    "none" | "dialogue" | "task"
+  >("none");
+
+  const [dialoguePhase, setDialoguePhase] = useState<
+    "intro" | "post"
+  >("intro");
+
   const [dialogueIndex, setDialogueIndex] = useState(0);
 
-  const [answerStatus, setAnswerStatus] = useState<"idle" | "wrong" | "correct">("idle");
+  const [answerStatus, setAnswerStatus] = useState<
+    "idle" | "wrong" | "correct"
+  >("idle");
 
   const [waterLevel, setWaterLevel] = useState(computeWaterLevel(0, 0));
 
@@ -42,16 +69,78 @@ export default function RoundOnePage() {
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
 
-  // Единый таймер первого тура
   const [round1EndsAt, setRound1EndsAt] = useState<string | null>(null);
   const [isTimerLoaded, setIsTimerLoaded] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
 
-  // Сначала проверяем индивидуальное завершение и прогресс,
-  // только после этого запрашиваем запуск общего таймера
+  // Активные задания из Supabase
+  const activeZones = useMemo(
+    () =>
+      zones.filter((zone) => databaseTasks[zone.id]?.is_active),
+    [databaseTasks]
+  );
+
+  // Сопоставляем реальные задания из БД с неизменной картой и диалогами
+  const activeZone =
+    selectedZone !== null ? zones[selectedZone] : null;
+
+  const activeTask =
+    activeZone !== null
+      ? databaseTasks[activeZone.id]
+      : null;
+
+  const taskForModal = activeTask
+  ? {
+      title: activeTask.title,
+      description: activeTask.description,
+      inputs: activeTask.questions.map((question, index) => ({
+        id: question.id,
+        prompt:
+          question.prompt ||
+          question.placeholder ||
+          `Задание ${index + 1}`,
+        placeholder: "",
+        correctAnswer: "",
+      })),
+    }
+  : null;
+
+  // Загрузка заданий, прогресса и запуск общего таймера
   useEffect(() => {
     async function initializeRound() {
       try {
+        // Сначала загружаем задания из базы
+        const tasksResponse = await fetch("/api/round1/tasks");
+        const tasksData = await tasksResponse.json();
+
+        if (!tasksResponse.ok) {
+          throw new Error(
+            tasksData.error || "Не удалось загрузить задания"
+          );
+        }
+
+        const taskMap: Record<number, DatabaseTask> = {};
+
+        for (const task of tasksData.tasks ?? []) {
+          if (
+            Number.isInteger(task.zone_id) &&
+            Array.isArray(task.questions)
+          ) {
+            taskMap[task.zone_id] = task;
+          }
+        }
+
+        const activeTaskCount = zones.filter(
+          (zone) => taskMap[zone.id]?.is_active
+        ).length;
+
+        if (activeTaskCount === 0) {
+          throw new Error("В первом туре нет активных заданий");
+        }
+
+        setDatabaseTasks(taskMap);
+
+        // Загружаем сохранённый прогресс команды
         const progressResponse = await fetch("/api/round1/progress");
         const progressData = await progressResponse.json();
 
@@ -61,7 +150,6 @@ export default function RoundOnePage() {
           );
         }
 
-        // Команда уже завершила участие — возвращаем её на рейтинг
         if (progressData.finished) {
           setIsRedirecting(true);
           window.location.replace("/rating");
@@ -70,26 +158,51 @@ export default function RoundOnePage() {
 
         const answers: SavedAnswer[] = progressData.answers ?? [];
 
-        const completed = answers
+        const activeZoneIds = new Set(
+          zones
+            .filter((zone) => taskMap[zone.id]?.is_active)
+            .map((zone) => zone.id)
+        );
+
+        const activeAnswers = answers.filter((answer) =>
+          activeZoneIds.has(answer.zone_id)
+        );
+
+        const completed = activeAnswers
           .filter((answer) => answer.is_correct)
           .map((answer) => answer.zone_id - 1);
 
-        const failed = answers
+        const failed = activeAnswers
           .filter((answer) => !answer.is_correct)
           .map((answer) => answer.zone_id - 1);
 
-        const unlocked = Array.from(
-          new Set([
-            0,
-            ...answers
-              .map((answer) => answer.zone_id)
-              .filter((zoneId) => zoneId < zones.length),
-          ])
+        const firstActiveIndex = zones.findIndex(
+          (zone) => taskMap[zone.id]?.is_active
         );
+
+        const unlocked = new Set<number>();
+
+        if (firstActiveIndex !== -1) {
+          unlocked.add(firstActiveIndex);
+        }
+
+        // Открываем следующую активную зону после уже отвеченных
+        for (const answer of activeAnswers) {
+          const answeredIndex = answer.zone_id - 1;
+
+          const nextActiveIndex = zones.findIndex(
+            (zone, index) =>
+              index > answeredIndex && taskMap[zone.id]?.is_active
+          );
+
+          if (nextActiveIndex !== -1) {
+            unlocked.add(nextActiveIndex);
+          }
+        }
 
         setCompletedZones(completed);
         setFailedZones(failed);
-        setUnlockedZones(unlocked);
+        setUnlockedZones(Array.from(unlocked));
 
         setWaterLevel(
           computeWaterLevel(completed.length, failed.length)
@@ -113,11 +226,10 @@ export default function RoundOnePage() {
           }
 
           throw new Error(
-            timerData.error || "Не удалось получить время первого тура"
+            timerData.error ||
+              "Не удалось получить время первого тура"
           );
         }
-
-
 
         if (!timerData.startedAt || !timerData.endsAt) {
           throw new Error(
@@ -176,13 +288,15 @@ export default function RoundOnePage() {
     }
   }, [timeUp]);
 
-  const activeZone = selectedZone !== null ? zones[selectedZone] : null;
-
   const handleZoneClick = (index: number) => {
+    const zone = zones[index];
+    const task = zone ? databaseTasks[zone.id] : null;
+
     if (
       timeUp ||
       isLoadingProgress ||
       isEndingEarly ||
+      !task?.is_active ||
       !unlockedZones.includes(index) ||
       completedZones.includes(index) ||
       failedZones.includes(index)
@@ -230,12 +344,13 @@ export default function RoundOnePage() {
     }
   };
 
-  // Проверка ответов на сервере
+  // Проверка любого количества ответов
   const handleCheckAnswer = async (
     answers: Record<string, string>
   ) => {
     if (
       !activeZone ||
+      !activeTask ||
       selectedZone === null ||
       isSubmittingAnswer ||
       isEndingEarly ||
@@ -248,26 +363,23 @@ export default function RoundOnePage() {
     setApiError(null);
 
     try {
-      const taskDef = tasks[activeZone.id];
-      const inputs = taskDef.inputs;
+      const inputs = activeTask.questions;
 
-      if (inputs.length !== 3) {
-        throw new Error("В задании должно быть ровно три поля");
+      if (inputs.length === 0) {
+        throw new Error("В задании нет вопросов");
       }
 
-      const cleanAnswers = {
-        a: (answers[inputs[0].id] || "").trim(),
-        b: (answers[inputs[1].id] || "").trim(),
-        c: (answers[inputs[2].id] || "").trim(),
-      };
+      const cleanAnswers: Record<string, string> = {};
 
-      if (
-        !cleanAnswers.a ||
-        !cleanAnswers.b ||
-        !cleanAnswers.c
-      ) {
-        setApiError("Заполни все три поля");
-        return;
+      for (const input of inputs) {
+        const answer = (answers[input.id] || "").trim();
+
+        if (!answer) {
+          setApiError("Заполни все поля ответа");
+          return;
+        }
+
+        cleanAnswers[input.id] = answer;
       }
 
       const response = await fetch("/api/round1/answer", {
@@ -286,7 +398,8 @@ export default function RoundOnePage() {
       if (!response.ok) {
         if (
           response.status === 403 &&
-          data.error === "Вы уже завершили участие в первом туре"
+          data.error ===
+            "Вы уже завершили участие в первом туре"
         ) {
           setIsRedirecting(true);
           window.location.replace("/rating");
@@ -324,13 +437,18 @@ export default function RoundOnePage() {
         )
       );
 
-      const nextIndex = selectedZone + 1;
+      // Открываем следующую активную зону, а не следующую по индексу
+      const nextActiveIndex = zones.findIndex(
+        (zone, index) =>
+          index > selectedZone &&
+          databaseTasks[zone.id]?.is_active
+      );
 
-      if (nextIndex < zones.length) {
+      if (nextActiveIndex !== -1) {
         setUnlockedZones((prev) =>
-          prev.includes(nextIndex)
+          prev.includes(nextActiveIndex)
             ? prev
-            : [...prev, nextIndex]
+            : [...prev, nextActiveIndex]
         );
       }
     } catch (error) {
@@ -411,7 +529,12 @@ export default function RoundOnePage() {
     <main className="island-map">
       <EndEarlyButton
         onConfirm={handleEndEarly}
-        disabled={isEndingEarly || isRedirecting || timeUp || isLoadingProgress}
+        disabled={
+          isEndingEarly ||
+          isRedirecting ||
+          timeUp ||
+          isLoadingProgress
+        }
       />
 
       {isLoadingProgress && (
@@ -438,7 +561,7 @@ export default function RoundOnePage() {
 
       <ProgressBar
         completed={completedZones.length}
-        total={zones.length}
+        total={activeZones.length}
       />
 
       <IslandWidget waterLevel={waterLevel} />
@@ -472,16 +595,18 @@ export default function RoundOnePage() {
         />
       )}
 
-      {modalState === "task" && activeZone && (
-        <TaskModal
-          task={activeZone.task}
-          answerStatus={answerStatus}
-          isSubmitting={isSubmittingAnswer}
-          apiError={apiError}
-          onCheck={handleCheckAnswer}
-          onProceed={handleProceedAfterAnswer}
-        />
-      )}
+      {modalState === "task" &&
+        activeZone &&
+        taskForModal && (
+          <TaskModal
+            task={taskForModal}
+            answerStatus={answerStatus}
+            isSubmitting={isSubmittingAnswer}
+            apiError={apiError}
+            onCheck={handleCheckAnswer}
+            onProceed={handleProceedAfterAnswer}
+          />
+        )}
 
       <GameStyles />
     </main>

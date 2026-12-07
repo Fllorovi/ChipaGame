@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -26,40 +27,58 @@ export default function TaskModal({
     setAnswers((prev) => ({ ...prev, [id]: value }));
   };
 
-  const allFilled = task.inputs.every((input) => (answers[input.id] || "").trim().length > 0);
+  const allFilled = task.inputs.every(
+    (input) => (answers[input.id] || "").trim().length > 0
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-2xl rounded-2xl border border-[#55A4FE]/30 bg-[#03172c] p-6 text-white shadow-2xl shadow-[#55A4FE]/10 max-h-[90vh] flex flex-col">
-        
-        <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3 shrink-0">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#69caff]">
-              Испытание стража
-            </p>
-            <h3 className="mt-1 text-xl font-black">{task.title}</h3>
-          </div>
+      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl border border-[#55A4FE]/30 bg-[#03172c] p-6 text-white shadow-2xl shadow-[#55A4FE]/10">
+
+        {/* Заголовок */}
+        <div className="mb-5 shrink-0 border-b border-white/10 pb-4">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#69caff]">
+            Задание
+          </p>
+
+          <h3 className="mt-2 text-xl font-black">
+            {task.title}
+          </h3>
         </div>
 
-        <div className="space-y-4 text-sm overflow-y-auto pr-2 custom-scrollbar">
-          
-          <div className="rounded-xl border border-[#55A4FE]/30 bg-[#55A4FE]/10 p-4">
+        <div className="space-y-5 overflow-y-auto pr-2 custom-scrollbar">
+
+          {/* Реплика стража и описание испытания */}
+          <div className="rounded-xl border border-[#55A4FE]/30 bg-[#55A4FE]/10 p-4 text-base leading-relaxed text-white/90">
             {task.description}
           </div>
 
-          <div className="space-y-3">
+          {/* Формулировки заданий и поля ответов */}
+          <div className="space-y-5">
             {task.inputs.map((input) => (
-              <div key={input.id} className="flex flex-col">
-                <label className="text-xs font-bold text-[#69caff] uppercase mb-1">
-                  Пункт {input.id}
+              <div key={input.id} className="space-y-2">
+
+                <label className="block text-xs font-bold uppercase text-[#69caff]">
+                  Пункт {input.id.toUpperCase()}
                 </label>
+
+                {/* Само задание находится над полем ввода */}
+                {input.prompt && (
+                  <div className="rounded-xl border border-white/10 bg-white/5 p-4 text-sm font-medium leading-relaxed text-white/90">
+                    {input.prompt}
+                  </div>
+                )}
+
+                {/* Пустое поле для ответа */}
                 <input
                   type="text"
                   value={answers[input.id] || ""}
-                  onChange={(e) => handleInputChange(input.id, e.target.value)}
+                  onChange={(e) =>
+                    handleInputChange(input.id, e.target.value)
+                  }
                   disabled={answerStatus !== "idle" || isSubmitting}
-                  placeholder={input.placeholder}
-                  className="rounded-xl border-2 border-white/10 bg-[#0a1628] p-3 text-sm font-semibold text-white placeholder-white/20 outline-none transition-colors focus:border-[#55A4FE] disabled:opacity-50"
+                  placeholder=""
+                  className="w-full rounded-xl border-2 border-white/10 bg-[#0a1628] p-3 text-sm font-semibold text-white outline-none transition-colors focus:border-[#55A4FE] disabled:opacity-50"
                 />
               </div>
             ))}
@@ -72,20 +91,24 @@ export default function TaskModal({
           )}
 
           {answerStatus === "wrong" && (
-            <div className="text-center p-3 rounded-lg bg-red-500/10 border border-red-500/30">
-              <p className="text-sm font-bold text-red-400">Есть ошибки. Остров уходит под воду.</p>
+            <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-center">
+              <p className="text-sm font-bold text-red-400">
+                Есть ошибки. Остров уходит под воду.
+              </p>
             </div>
           )}
 
           {answerStatus === "correct" && (
-            <div className="text-center p-3 rounded-lg bg-green-500/10 border border-green-500/30">
-              <p className="text-sm font-bold text-green-400">Верно! Руна ваша. Вода отступает.</p>
+            <div className="rounded-lg border border-green-500/30 bg-green-500/10 p-3 text-center">
+              <p className="text-sm font-bold text-green-400">
+                Верно! Руна ваша. Вода отступает.
+              </p>
             </div>
           )}
-
         </div>
 
-        <div className="mt-6 flex gap-3 shrink-0">
+        {/* Кнопка */}
+        <div className="mt-6 flex shrink-0 gap-3">
           {answerStatus === "correct" || answerStatus === "wrong" ? (
             <button
               onClick={onProceed}
@@ -107,7 +130,6 @@ export default function TaskModal({
             </button>
           )}
         </div>
-
       </div>
     </div>
   );

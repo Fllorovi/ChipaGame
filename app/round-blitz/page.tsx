@@ -3,9 +3,18 @@
 
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { questions } from "./questions";
 import Stopwatch from "./components/Stopwatch";
 import GameStyles from "./GameStyles";
+
+type BlitzQuestion = {
+  id: number;
+  question: string;
+};
+
+type BlitzAnswer = {
+  question_id: number;
+  answer: string;
+};
 
 function formatTime(sec: number) {
   const h = Math.floor(sec / 3600);
@@ -23,10 +32,9 @@ function formatTime(sec: number) {
 export default function RoundBlitzPage() {
   const router = useRouter();
 
+  const [questions, setQuestions] = useState<BlitzQuestion[]>([]);
+  const [answers, setAnswers] = useState<Record<number, string>>({});
   const [currentQuestion, setCurrentQuestion] = useState(0);
-  const [answers, setAnswers] = useState<string[]>(
-    Array(questions.length).fill("")
-  );
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -39,7 +47,6 @@ export default function RoundBlitzPage() {
 
   const elapsedRef = useRef(0);
 
-  // Загружаем или восстанавливаем попытку из Supabase
   useEffect(() => {
     let cancelled = false;
 
@@ -56,6 +63,14 @@ export default function RoundBlitzPage() {
         }
 
         if (cancelled) return;
+
+        const loadedQuestions: BlitzQuestion[] = data.questions ?? [];
+
+        if (loadedQuestions.length === 0) {
+          throw new Error("В блице пока нет активных вопросов");
+        }
+
+        setQuestions(loadedQuestions);
 
         if (data.completed) {
           setScore(data.score);
@@ -97,11 +112,14 @@ export default function RoundBlitzPage() {
   }, []);
 
   const handleAnswerChange = (value: string) => {
-    setAnswers((prev) =>
-      prev.map((answer, index) =>
-        index === currentQuestion ? value : answer
-      )
-    );
+    const question = questions[currentQuestion];
+
+    if (!question) return;
+
+    setAnswers((prev) => ({
+      ...prev,
+      [question.id]: value,
+    }));
   };
 
   const handleSubmit = async () => {
@@ -111,13 +129,18 @@ export default function RoundBlitzPage() {
     setErrorMessage("");
 
     try {
+      const preparedAnswers: BlitzAnswer[] = questions.map((question) => ({
+        question_id: question.id,
+        answer: answers[question.id] ?? "",
+      }));
+
       const response = await fetch("/api/blitz/answer", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          answers,
+          answers: preparedAnswers,
           elapsedSeconds: elapsedRef.current,
         }),
       });
@@ -143,7 +166,11 @@ export default function RoundBlitzPage() {
   };
 
   const handleNext = () => {
-    if (!answers[currentQuestion].trim() || isSubmitting) return;
+    const question = questions[currentQuestion];
+
+    if (!question || !answers[question.id]?.trim() || isSubmitting) {
+      return;
+    }
 
     if (currentQuestion < questions.length - 1) {
       setCurrentQuestion((prev) => prev + 1);
@@ -159,6 +186,25 @@ export default function RoundBlitzPage() {
           <p className="blitz-question-text">
             Загружаем блиц...
           </p>
+        </div>
+        <GameStyles />
+      </main>
+    );
+  }
+
+  if (errorMessage && questions.length === 0) {
+    return (
+      <main className="blitz-page">
+        <div className="blitz-question-container">
+          <p className="text-red-400 text-sm">
+            {errorMessage}
+          </p>
+          <button
+            className="blitz-next-btn"
+            onClick={() => window.location.reload()}
+          >
+            Повторить загрузку
+          </button>
         </div>
         <GameStyles />
       </main>
@@ -203,6 +249,19 @@ export default function RoundBlitzPage() {
 
   const question = questions[currentQuestion];
 
+  if (!question) {
+    return (
+      <main className="blitz-page">
+        <div className="blitz-question-container">
+          <p className="blitz-question-text">
+            Не удалось определить текущий вопрос.
+          </p>
+        </div>
+        <GameStyles />
+      </main>
+    );
+  }
+
   return (
     <main className="blitz-page">
       <Stopwatch
@@ -223,7 +282,7 @@ export default function RoundBlitzPage() {
         <div className="blitz-options">
           <input
             type="text"
-            value={answers[currentQuestion]}
+            value={answers[question.id] ?? ""}
             onChange={(e) => handleAnswerChange(e.target.value)}
             placeholder="Введите ваш ответ..."
             disabled={isSubmitting}
@@ -241,7 +300,7 @@ export default function RoundBlitzPage() {
           className="blitz-next-btn"
           onClick={handleNext}
           disabled={
-            !answers[currentQuestion].trim() || isSubmitting
+            !answers[question.id]?.trim() || isSubmitting
           }
         >
           {isSubmitting

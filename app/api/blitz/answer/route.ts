@@ -20,36 +20,37 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const answers = body.answers;
-    const elapsedSeconds = Number(body.elapsedSeconds);
 
     if (
       !Array.isArray(answers) ||
-      answers.length !== 7 ||
+      answers.length === 0 ||
       !answers.every(
-        (answer) =>
-          typeof answer === "string" && answer.trim().length > 0
+        (item: unknown) =>
+          typeof item === "object" &&
+          item !== null &&
+          Number.isInteger((item as { question_id?: unknown }).question_id) &&
+          (item as { question_id: number }).question_id > 0 &&
+          typeof (item as { answer?: unknown }).answer === "string" &&
+          (item as { answer: string }).answer.trim().length > 0
       )
     ) {
       return NextResponse.json(
-        { error: "Необходимо заполнить все 7 ответов" },
+        { error: "Необходимо заполнить все ответы" },
         { status: 400 }
       );
     }
 
-    if (
-      !Number.isInteger(elapsedSeconds) ||
-      elapsedSeconds < 0
-    ) {
-      return NextResponse.json(
-        { error: "Некорректное время прохождения" },
-        { status: 400 }
-      );
-    }
+    const normalizedAnswers = answers.map(
+      (item: { question_id: number; answer: string }) => ({
+        question_id: item.question_id,
+        answer: item.answer.trim(),
+      })
+    );
 
     const { data, error } = await supabase.rpc(
       "submit_blitz_answers",
       {
-        p_answers: answers.map((answer: string) => answer.trim()),
+        p_answers: normalizedAnswers,
         p_elapsed_seconds: null,
       }
     );
@@ -61,6 +62,32 @@ export async function POST(request: Request) {
         return NextResponse.json(
           { error: "Вы уже отправили ответы на блиц" },
           { status: 409 }
+        );
+      }
+
+      if (error.message.includes("BLITZ_SESSION_NOT_FOUND")) {
+        return NextResponse.json(
+          { error: "Сессия блица не найдена. Перезагрузите страницу." },
+          { status: 409 }
+        );
+      }
+
+      if (error.message.includes("BLITZ_NO_ACTIVE_QUESTIONS")) {
+        return NextResponse.json(
+          { error: "В блице пока нет активных вопросов" },
+          { status: 400 }
+        );
+      }
+
+      if (
+        error.message.includes("Количество ответов") ||
+        error.message.includes("Передан неизвестный вопрос") ||
+        error.message.includes("Вопросы не должны повторяться") ||
+        error.message.includes("Все ответы должны быть заполнены")
+      ) {
+        return NextResponse.json(
+          { error: error.message },
+          { status: 400 }
         );
       }
 

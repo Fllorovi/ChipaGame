@@ -18,7 +18,22 @@ export async function GET() {
       );
     }
 
-    // Получаем ответы второго раунда
+    // Загружаем задания второго раунда из Supabase
+    const { data: tasks, error: tasksError } = await supabase
+      .from("round2_tasks")
+      .select("zone_id, title, description, questions, content, is_active")
+      .order("zone_id");
+
+    if (tasksError) {
+      console.error("Round two tasks error:", tasksError);
+
+      return NextResponse.json(
+        { error: "Failed to load tasks" },
+        { status: 500 }
+      );
+    }
+
+    // Загружаем ответы команды
     const { data: answers, error: answersError } = await supabase
       .from("team_round_answers")
       .select("zone_id, selected_option, is_correct")
@@ -35,7 +50,7 @@ export async function GET() {
       );
     }
 
-    // Получаем результат второго раунда
+    // Загружаем результат команды
     const { data: result, error: resultError } = await supabase
       .from("team_round_results")
       .select("correct_answers, total_questions")
@@ -53,6 +68,7 @@ export async function GET() {
     }
 
     return NextResponse.json({
+      tasks: tasks ?? [],
       answers: answers ?? [],
       result: result ?? {
         correct_answers: 0,

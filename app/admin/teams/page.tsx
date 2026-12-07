@@ -1,9 +1,8 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -19,8 +18,16 @@ interface Team {
   isDisqualified: boolean;
 }
 
+const adminNavItems = [
+  { href: "/admin", label: "Управление игрой" },
+  { href: "/admin/teams", label: "Управление командами" },
+  { href: "/admin/stages", label: "Редактирование туров" },
+  { href: "/admin/devtools", label: "DevTools" },
+];
+
 export default function AdminTeamsPage() {
   const router = useRouter();
+  const pathname = usePathname();
 
   const [teams, setTeams] = useState<Team[]>([]);
   const [teamLimit, setTeamLimit] = useState("");
@@ -297,27 +304,24 @@ export default function AdminTeamsPage() {
           </div>
 
           <nav className="mb-7 flex flex-wrap items-center gap-2 border-b border-white/10 pb-4">
-            <Link
-              href="/admin"
-              className="rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-semibold text-white/60 transition-colors hover:border-[#55A4FE]/30 hover:bg-[#55A4FE]/10 hover:text-white"
-            >
-              Управление игрой
-            </Link>
+            {adminNavItems.map((item) => {
+              const isActive = pathname === item.href;
 
-            <span className="rounded-lg bg-[#234C70] px-4 py-2 text-sm font-bold text-white shadow-md">
-              Управление командами
-            </span>
-
-            <span className="cursor-not-allowed rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-semibold text-white/30">
-              Настройка туров · Скоро
-            </span>
-
-            <Link
-              href="/admin/devtools"
-              className="rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-semibold text-white/60 transition-colors hover:border-[#55A4FE]/30 hover:bg-[#55A4FE]/10 hover:text-white"
-            >
-              DevTools
-            </Link>
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition-all ${
+                    isActive
+                      ? "border-[#55A4FE]/40 bg-[#55A4FE]/15 text-[#8CC5FF] shadow-[0_0_18px_rgba(85,164,254,0.12)]"
+                      : "border-white/10 bg-white/[0.04] text-white/65 hover:border-[#55A4FE]/30 hover:bg-[#55A4FE]/10 hover:text-white"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
           </nav>
 
           {(error || success) && (

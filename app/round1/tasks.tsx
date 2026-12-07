@@ -2,6 +2,7 @@ import React from "react";
 
 export type TaskInput = {
   id: string;
+  prompt?: string;
   placeholder: string;
   correctAnswer: string;
 };
