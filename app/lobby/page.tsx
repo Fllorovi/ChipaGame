@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
+import QualificationModal from "@/components/lobby/QualificationModal";
 import { createClient } from "@/lib/supabase/client";
 
 type AccessStatus = "pending" | "approved" | "denied";
@@ -30,8 +31,13 @@ export default function LobbyPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [accessStatus, setAccessStatus] = useState<AccessStatus | null>(null);
   const [isAccessChecked, setIsAccessChecked] = useState(false);
+
+  const [isQualificationModalOpen, setIsQualificationModalOpen] =
+    useState(false);
+  const [qualificationModalKey, setQualificationModalKey] = useState<
+    string | null
+  >(null);
 
   const [round1State, setRound1State] = useState<
     "waiting" | "starting" | "ending"
@@ -42,10 +48,39 @@ export default function LobbyPage() {
   const [countdown, setCountdown] = useState<number | null>(null);
   const [isFading, setIsFading] = useState(false);
 
-  // Проверка статуса допуска текущего пользователя
+  // Проверка и отслеживание статуса допуска текущей команды
   useEffect(() => {
     const supabase = createClient();
+
     let active = true;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    // Применяем полученный статус допуска
+    function applyAccessStatus(status: AccessStatus, teamId: string) {
+      if (!active) return;
+
+      const storageKey = `chipa-qualified-notice-${teamId}`;
+      setQualificationModalKey(storageKey);
+
+      if (status === "approved") {
+        try {
+          const noticeWasShown = localStorage.getItem(storageKey) === "shown";
+
+          setIsQualificationModalOpen(!noticeWasShown);
+        } catch (error) {
+          console.error("Qualification notice storage error:", error);
+          setIsQualificationModalOpen(true);
+        }
+      } else {
+        try {
+          localStorage.removeItem(storageKey);
+        } catch (error) {
+          console.error("Qualification notice storage error:", error);
+        }
+
+        setIsQualificationModalOpen(false);
+      }
+    }
 
     async function loadAccessStatus() {
       const {
@@ -60,31 +95,10 @@ export default function LobbyPage() {
         return;
       }
 
-      // Проверяем роль пользователя
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (!active) return;
-
-      if (profileError) {
-        console.error("Profile loading error:", profileError);
-        setIsAccessChecked(true);
-        return;
-      }
-
-      // Администратору проверка допуска команды не нужна
-      if (!profile || profile.role !== "team") {
-        setIsAccessChecked(true);
-        return;
-      }
-
-      // Получаем статус команды текущего пользователя
+      // Получаем статус команды напрямую по ID авторизованного пользователя
       const { data: team, error: teamError } = await supabase
         .from("teams")
-        .select("access_status")
+        .select("id, access_status")
         .eq("id", user.id)
         .maybeSingle();
 
@@ -92,9 +106,43 @@ export default function LobbyPage() {
 
       if (teamError) {
         console.error("Team access status error:", teamError);
-      } else if (team) {
-        setAccessStatus(team.access_status as AccessStatus);
+        setIsAccessChecked(true);
+        return;
       }
+
+      if (!team) {
+        // У пользователя нет записи команды, например, если это администратор
+        setIsAccessChecked(true);
+        return;
+      }
+
+      applyAccessStatus(team.access_status as AccessStatus, team.id);
+
+      // Отслеживаем изменение статуса допуска этой команды
+      channel = supabase
+        .channel(`lobby-access-status-${team.id}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "teams",
+            filter: `id=eq.${team.id}`,
+          },
+          (payload) => {
+            const updatedTeam = payload.new as {
+              id: string;
+              access_status: AccessStatus;
+            };
+
+            applyAccessStatus(updatedTeam.access_status, updatedTeam.id);
+          }
+        )
+        .subscribe((status) => {
+          if (status === "CHANNEL_ERROR") {
+            console.error("Lobby access status Realtime connection error");
+          }
+        });
 
       setIsAccessChecked(true);
     }
@@ -103,12 +151,17 @@ export default function LobbyPage() {
 
     return () => {
       active = false;
+
+      if (channel) {
+        void supabase.removeChannel(channel);
+      }
     };
   }, []);
 
   // Загрузка команд и игрового состояния
   useEffect(() => {
     const supabase = createClient();
+
     let active = true;
 
     async function loadTeams() {
@@ -179,9 +232,9 @@ export default function LobbyPage() {
 
           const newState = payload.new as GameState;
 
-                    setRound1State(newState.round1_state);
-                    setLaunchAt(newState.launch_at);
-                    setSkipPromo(newState.skip_promo);
+          setRound1State(newState.round1_state);
+          setLaunchAt(newState.launch_at);
+          setSkipPromo(newState.skip_promo);
         }
       )
       .subscribe((status) => {
@@ -244,112 +297,37 @@ export default function LobbyPage() {
     };
   }, [round1State, launchAt, skipPromo, router]);
 
+  // Закрытие поздравительного окна
+  function closeQualificationModal() {
+    if (qualificationModalKey) {
+      try {
+        localStorage.setItem(qualificationModalKey, "shown");
+      } catch (error) {
+        console.error("Qualification notice storage error:", error);
+      }
+    }
+
+    setIsQualificationModalOpen(false);
+  }
+
   // Пока проверяем аккаунт, не показываем лобби
   if (!isAccessChecked) {
     return (
       <>
         <Header />
+
         <main className="flex min-h-[calc(100svh-76px)] items-center justify-center bg-[#030822] px-5 text-white">
           <div className="text-center">
             <div className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-2 border-[#55A4FE]/20 border-t-[#55A4FE]" />
             <p className="text-sm text-white/60">Загружаем страницу...</p>
           </div>
         </main>
-        <Footer />
-      </>
-    );
-  }
-
-  // Отклонённая команда: отдельная страница
-  if (accessStatus === "denied") {
-    return (
-      <>
-        <Header />
-
-        <main className="relative flex min-h-[calc(100svh-76px)] items-center justify-center overflow-hidden bg-[#030822] px-5 py-12 text-white sm:px-8">
-          {/* Фоновые свечения */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 overflow-hidden"
-          >
-            <div
-              className="absolute -left-40 top-0 h-[500px] w-[550px] rounded-full blur-[110px]"
-              style={{
-                background:
-                  "radial-gradient(circle, rgba(0,132,255,0.3), transparent 70%)",
-              }}
-            />
-
-            <div
-              className="absolute -right-40 bottom-0 h-[500px] w-[550px] rounded-full blur-[110px]"
-              style={{
-                background:
-                  "radial-gradient(circle, rgba(255,225,90,0.12), transparent 70%)",
-              }}
-            />
-
-            <div className="absolute inset-0 bg-gradient-to-b from-[#000C3A]/20 via-transparent to-[#030822]/60" />
-          </div>
-
-          <section className="relative z-10 mx-auto w-full max-w-3xl overflow-hidden rounded-[32px] border border-[#55A4FE]/20 bg-gradient-to-br from-[#0B1B4D]/95 to-[#06102F]/95 px-6 py-12 text-center shadow-[0_20px_80px_rgba(0,0,0,0.3)] backdrop-blur-xl sm:px-12 sm:py-16">
-            <div className="mx-auto mb-8 flex h-16 w-16 items-center justify-center rounded-2xl border border-[#FFE15A]/25 bg-[#FFE15A]/10">
-              <svg
-                width="32"
-                height="32"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#FFE15A"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M12 3l2.4 5.2 5.6.7-4.1 3.9 1 5.6-4.9-2.7-4.9 2.7 1-5.6L4 8.9l5.6-.7L12 3z" />
-              </svg>
-            </div>
-
-            <div className="mb-5 inline-flex rounded-full border border-[#55A4FE]/25 bg-[#55A4FE]/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.2em] text-[#ABD2FB]">
-              ChipaGame · Итоги отбора
-            </div>
-
-            <h1 className="text-3xl font-black leading-tight tracking-tight sm:text-5xl">
-              Вот это была <span className="text-[#55A4FE]">игра!</span>
-            </h1>
-
-            <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-white/65 sm:text-lg">
-              В этот раз пройти во второй тур не получилось, но это совсем не
-              повод останавливаться.
-            </p>
-
-            <div className="mx-auto mt-9 max-w-xl rounded-2xl border border-[#55A4FE]/15 bg-[#55A4FE]/[0.07] px-6 py-6">
-              <h2 className="text-xl font-bold text-[#FFE15A] sm:text-2xl">
-                Это ещё не конец!
-              </h2>
-
-              <p className="mt-3 text-sm leading-relaxed text-white/65 sm:text-base">
-                Вы проверили свои знания, получили новый опыт и стали на шаг
-                ближе к следующей победе.
-              </p>
-            </div>
-
-            <p className="mt-9 text-xl font-extrabold text-white sm:text-2xl">
-              В следующий раз — обязательно получится!
-              <span className="ml-2 text-[#FFE15A]">🚀</span>
-            </p>
-
-            <p className="mt-5 text-sm text-white/45 sm:text-base">
-              Спасибо, что играли с нами!
-              <br />
-              До новых встреч в ChipaGame.
-            </p>
-          </section>
-        </main>
 
         <Footer />
       </>
     );
   }
 
-  // pending и approved продолжают использовать существующее лобби
   return (
     <>
       <Header />
@@ -384,6 +362,7 @@ export default function LobbyPage() {
           <div className="mb-10">
             <div className="mb-3 flex items-center gap-3">
               <span className="h-px w-10 bg-[#55A4FE]" />
+
               <span className="text-xs font-bold uppercase tracking-[0.3em] text-[#55A4FE]">
                 ChipaGame / Lobby
               </span>
@@ -445,6 +424,7 @@ export default function LobbyPage() {
                   <div className="text-3xl font-black text-white">
                     {isLoading ? "—" : teams.length}
                   </div>
+
                   <div className="mt-1 text-xs font-medium text-white/40">
                     Команд в лобби
                   </div>
@@ -462,14 +442,12 @@ export default function LobbyPage() {
                     ) : (
                       <>
                         <span className="h-2 w-2 animate-pulse rounded-full bg-[#39E875] shadow-[0_0_10px_#39E875]" />
+
                         <span className="text-sm font-bold text-[#39E875]">
                           Ожидание
                         </span>
                       </>
                     )}
-                  </div>
-                  <div className="mt-1 text-xs font-medium text-white/40">
-                    Статус первого тура
                   </div>
                 </div>
               </div>
@@ -481,6 +459,7 @@ export default function LobbyPage() {
             <div className="flex flex-col justify-between gap-3 border-b border-white/10 px-6 py-6 sm:flex-row sm:items-center sm:px-8">
               <div>
                 <h2 className="text-xl font-bold">Участники лобби</h2>
+
                 <p className="mt-1 text-sm text-white/40">
                   Команды, зарегистрированные для участия
                 </p>
@@ -520,6 +499,7 @@ export default function LobbyPage() {
                         <h3 className="truncate text-sm font-bold text-white sm:text-base">
                           {team.name}
                         </h3>
+
                         <p className="mt-1 text-xs text-white/35">
                           Участник игры
                         </p>
@@ -528,6 +508,7 @@ export default function LobbyPage() {
 
                     <div className="flex shrink-0 items-center gap-2 rounded-full border border-[#39E875]/15 bg-[#39E875]/[0.06] px-3 py-1.5">
                       <span className="h-1.5 w-1.5 rounded-full bg-[#39E875] shadow-[0_0_7px_#39E875]" />
+
                       <span className="text-xs font-semibold text-[#39E875]">
                         В лобби
                       </span>
@@ -547,6 +528,10 @@ export default function LobbyPage() {
       </main>
 
       <Footer />
+
+      {isQualificationModalOpen && (
+        <QualificationModal onClose={closeQualificationModal} />
+      )}
 
       {/* Затемнение перед переходом */}
       <div

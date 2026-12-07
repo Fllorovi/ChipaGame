@@ -1,0 +1,97 @@
+
+"use client";
+
+import { useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+
+export default function AccessStatusGuard() {
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    const supabase = createClient();
+
+    let active = true;
+    let checking = false;
+    let teamId: string | null = null;
+
+    async function checkAccessStatus() {
+      if (!active || checking) return;
+
+      checking = true;
+
+      try {
+        const {
+          data: { user },
+          error: authError,
+        } = await supabase.auth.getUser();
+
+        if (authError || !user || !active) return;
+
+        const { data: team, error: teamError } = await supabase
+          .from("teams")
+          .select("id, access_status")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        if (!active || teamError || !team) return;
+
+        teamId = team.id;
+
+        if (team.access_status === "denied") {
+          if (pathname !== "/access-denied") {
+            router.replace("/access-denied");
+          }
+
+          return;
+        }
+
+        if (team.access_status === "approved") {
+          if (pathname !== "/lobby") {
+            router.replace("/lobby");
+          }
+
+          return;
+        }
+      } catch (error) {
+        console.error("Access status check error:", error);
+      } finally {
+        checking = false;
+      }
+    }
+
+    void checkAccessStatus();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(() => {
+      void checkAccessStatus();
+    });
+
+    const channel = supabase
+      .channel("access-status-check")
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "teams",
+        },
+        (payload) => {
+          if (teamId && payload.new.id === teamId) {
+            void checkAccessStatus();
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+      void supabase.removeChannel(channel);
+    };
+  }, [pathname, router]);
+
+  return null;
+}
