@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
-type BlitzQuestion = {
+export type BlitzQuestion = {
   id: number;
   question: string;
   sort_order: number;
@@ -24,10 +24,14 @@ type BlitzAnswerRow = {
   correct_answers: string[];
 };
 
+type BlitzEditorProps = {
+  onPreview: (questions: BlitzQuestion[]) => void;
+};
+
 const inputClass =
   "w-full rounded-xl border border-white/10 bg-[#07172F] px-4 py-3 text-white outline-none transition-colors placeholder:text-white/25 focus:border-[#55A4FE]/60";
 
-export default function BlitzEditor() {
+export default function BlitzEditor({ onPreview }: BlitzEditorProps) {
   const supabase = createClient();
 
   const [questions, setQuestions] = useState<BlitzQuestion[]>([]);
@@ -281,13 +285,24 @@ export default function BlitzEditor() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={addQuestion}
-          className="rounded-xl border border-[#55A4FE]/25 bg-[#55A4FE]/[0.08] px-4 py-3 text-sm font-bold text-[#72B5FF] hover:bg-[#55A4FE]/15"
-        >
-          + Добавить вопрос
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => onPreview(questions)}
+            className="rounded-xl border border-white/15 bg-white/[0.05] px-4 py-3 text-sm font-bold text-white hover:bg-white/10"
+          >
+            <span className="mr-2">◉</span>
+            Предпросмотр
+          </button>
+
+          <button
+            type="button"
+            onClick={addQuestion}
+            className="rounded-xl border border-[#55A4FE]/25 bg-[#55A4FE]/[0.08] px-4 py-3 text-sm font-bold text-[#72B5FF] hover:bg-[#55A4FE]/15"
+          >
+            + Добавить вопрос
+          </button>
+        </div>
       </div>
 
       {loading ? (
@@ -322,7 +337,6 @@ export default function BlitzEditor() {
                       onClick={() => moveQuestion(item.id, -1)}
                       disabled={index === 0}
                       className="rounded-lg border border-white/10 px-3 py-2 text-sm text-white/60 hover:bg-white/10 disabled:opacity-20"
-                      title="Переместить вверх"
                     >
                       ↑
                     </button>
@@ -332,7 +346,6 @@ export default function BlitzEditor() {
                       onClick={() => moveQuestion(item.id, 1)}
                       disabled={index === questions.length - 1}
                       className="rounded-lg border border-white/10 px-3 py-2 text-sm text-white/60 hover:bg-white/10 disabled:opacity-20"
-                      title="Переместить вниз"
                     >
                       ↓
                     </button>
@@ -375,9 +388,7 @@ export default function BlitzEditor() {
                       event.target.value.split("\n")
                     )
                   }
-                  placeholder={
-                    "Каждый допустимый ответ вводится с новой строки"
-                  }
+                  placeholder="Каждый допустимый ответ вводится с новой строки"
                   className={`${inputClass} resize-y`}
                 />
 

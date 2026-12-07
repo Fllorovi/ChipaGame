@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -5,7 +6,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import BlitzEditor from "./BlitzEditor";
+import BlitzEditor, { type BlitzQuestion } from "./BlitzEditor";
+import TaskPreview from "./TaskPreview";
+import TableBlockEditor from "./TableBlockEditor";
 import { createClient } from "@/lib/supabase/client";
 
 type Question = {
@@ -152,6 +155,12 @@ export default function StagesPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+
+  // Общее состояние предпросмотра для всех режимов.
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewBlitzQuestions, setPreviewBlitzQuestions] = useState<
+    BlitzQuestion[]
+  >([]);
 
   useEffect(() => {
     let active = true;
@@ -388,6 +397,7 @@ export default function StagesPage() {
         ...currentTask.questions,
         question,
       ]);
+
       setRound1Answers((previous) => ({
         ...previous,
         [`${selectedZone}_${question.id}`]: "",
@@ -397,6 +407,7 @@ export default function StagesPage() {
         ...currentTask.questions,
         question,
       ]);
+
       setRound2Answers((previous) => ({
         ...previous,
         [`${selectedZone}_${question.id}`]: "",
@@ -748,7 +759,12 @@ export default function StagesPage() {
               Загрузка заданий...
             </div>
           ) : isBlitz ? (
-            <BlitzEditor />
+            <BlitzEditor
+              onPreview={(questions) => {
+                setPreviewBlitzQuestions(questions);
+                setPreviewOpen(true);
+              }}
+            />
           ) : (
             <div className="grid items-start gap-5 lg:grid-cols-[270px_minmax(0,1fr)]">
               <aside className="h-fit rounded-2xl border border-[#5B9FE8]/20 bg-[#0A1B3B]/95 p-4 shadow-[0_12px_32px_rgba(0,12,35,0.2)]">
@@ -830,25 +846,36 @@ export default function StagesPage() {
                         </h2>
                       </div>
 
-                      <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm font-semibold text-white/80">
-                        <input
-                          type="checkbox"
-                          checked={currentTask.is_active}
-                          onChange={(event) =>
-                            round === 1
-                              ? updateRound1Task(
-                                  "is_active",
-                                  event.target.checked
-                                )
-                              : updateRound2Task(
-                                  "is_active",
-                                  event.target.checked
-                                )
-                          }
-                          className="h-4 w-4 accent-[#55A4FE]"
-                        />
-                        Зона активна
-                      </label>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewOpen(true)}
+                          className="rounded-xl border border-[#55A4FE]/30 bg-[#55A4FE]/10 px-4 py-3 text-sm font-bold text-[#8CC5FF] transition hover:bg-[#55A4FE]/20"
+                        >
+                          <span className="mr-2">◉</span>
+                          Предпросмотр
+                        </button>
+
+                        <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm font-semibold text-white/80">
+                          <input
+                            type="checkbox"
+                            checked={currentTask.is_active}
+                            onChange={(event) =>
+                              round === 1
+                                ? updateRound1Task(
+                                    "is_active",
+                                    event.target.checked
+                                  )
+                                : updateRound2Task(
+                                    "is_active",
+                                    event.target.checked
+                                  )
+                            }
+                            className="h-4 w-4 accent-[#55A4FE]"
+                          />
+                          Зона активна
+                        </label>
+                      </div>
                     </div>
 
                     <div className="space-y-5">
@@ -1051,12 +1078,12 @@ export default function StagesPage() {
                                       {block.type === "text"
                                         ? "Текст"
                                         : block.type === "table"
-                                        ? "Таблица"
-                                        : block.type === "formula"
-                                        ? "Формула"
-                                        : block.type === "list"
-                                        ? "Список"
-                                        : "Примечание"}
+                                          ? "Таблица"
+                                          : block.type === "formula"
+                                            ? "Формула"
+                                            : block.type === "list"
+                                              ? "Список"
+                                              : "Примечание"}
                                     </span>
 
                                     <div className="flex items-center gap-1">
@@ -1194,188 +1221,12 @@ export default function StagesPage() {
                                   )}
 
                                   {block.type === "table" && (
-                                    <div className="space-y-4">
-                                      <div>
-                                        <p className="mb-2 text-xs font-bold text-white/50">
-                                          Столбцы таблицы
-                                        </p>
-
-                                        <div className="space-y-2">
-                                          {block.headers.map(
-                                            (header, columnIndex) => (
-                                              <div
-                                                key={columnIndex}
-                                                className="flex gap-2"
-                                              >
-                                                <input
-                                                  value={header}
-                                                  onChange={(event) => {
-                                                    const headers = [
-                                                      ...block.headers,
-                                                    ];
-                                                    headers[columnIndex] =
-                                                      event.target.value;
-                                                    updateContent(index, {
-                                                      ...block,
-                                                      headers,
-                                                    });
-                                                  }}
-                                                  className={smallInputClass}
-                                                />
-
-                                                <button
-                                                  type="button"
-                                                  disabled={
-                                                    block.headers.length <= 1
-                                                  }
-                                                  onClick={() => {
-                                                    const headers =
-                                                      block.headers.filter(
-                                                        (_, i) =>
-                                                          i !== columnIndex
-                                                      );
-
-                                                    const rows = block.rows.map(
-                                                      (row) =>
-                                                        row.filter(
-                                                          (_, i) =>
-                                                            i !== columnIndex
-                                                        )
-                                                    );
-
-                                                    updateContent(index, {
-                                                      type: "table",
-                                                      headers,
-                                                      rows,
-                                                    });
-                                                  }}
-                                                  className="rounded-lg px-3 text-red-400 hover:bg-red-500/10 disabled:opacity-20"
-                                                >
-                                                  ×
-                                                </button>
-                                              </div>
-                                            )
-                                          )}
-                                        </div>
-
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            const headers = [
-                                              ...block.headers,
-                                              `Столбец ${block.headers.length + 1}`,
-                                            ];
-
-                                            const rows = block.rows.map(
-                                              (row) => [...row, ""]
-                                            );
-
-                                            updateContent(index, {
-                                              type: "table",
-                                              headers,
-                                              rows,
-                                            });
-                                          }}
-                                          className="mt-2 text-xs font-bold text-[#72B5FF] hover:text-white"
-                                        >
-                                          + Добавить столбец
-                                        </button>
-                                      </div>
-
-                                      <div className="border-t border-white/10 pt-4">
-                                        <p className="mb-2 text-xs font-bold text-white/50">
-                                          Строки и ячейки
-                                        </p>
-
-                                        <div className="space-y-3">
-                                          {block.rows.map(
-                                            (row, rowIndex) => (
-                                              <div
-                                                key={rowIndex}
-                                                className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-3"
-                                              >
-                                                <div className="mb-2 flex items-center justify-between">
-                                                  <span className="text-xs text-white/40">
-                                                    Строка {rowIndex + 1}
-                                                  </span>
-
-                                                  <button
-                                                    type="button"
-                                                    disabled={
-                                                      block.rows.length <= 1
-                                                    }
-                                                    onClick={() =>
-                                                      updateContent(index, {
-                                                        ...block,
-                                                        rows: block.rows.filter(
-                                                          (_, i) =>
-                                                            i !== rowIndex
-                                                        ),
-                                                      })
-                                                    }
-                                                    className="text-xs text-red-400 disabled:opacity-20"
-                                                  >
-                                                    Удалить строку
-                                                  </button>
-                                                </div>
-
-                                                <div className="grid gap-2 sm:grid-cols-2">
-                                                  {block.headers.map(
-                                                    (_, columnIndex) => (
-                                                      <input
-                                                        key={columnIndex}
-                                                        value={
-                                                          row[columnIndex] ?? ""
-                                                        }
-                                                        onChange={(event) => {
-                                                          const rows =
-                                                            block.rows.map(
-                                                              (currentRow) => [
-                                                                ...currentRow,
-                                                              ]
-                                                            );
-
-                                                          rows[rowIndex][
-                                                            columnIndex
-                                                          ] = event.target.value;
-
-                                                          updateContent(index, {
-                                                            ...block,
-                                                            rows,
-                                                          });
-                                                        }}
-                                                        placeholder={
-                                                          block.headers[
-                                                            columnIndex
-                                                          ]
-                                                        }
-                                                        className={smallInputClass}
-                                                      />
-                                                    )
-                                                  )}
-                                                </div>
-                                              </div>
-                                            )
-                                          )}
-                                        </div>
-
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            updateContent(index, {
-                                              ...block,
-                                              rows: [
-                                                ...block.rows,
-                                                block.headers.map(() => ""),
-                                              ],
-                                            })
-                                          }
-                                          className="mt-3 text-xs font-bold text-[#72B5FF] hover:text-white"
-                                        >
-                                          + Добавить строку
-                                        </button>
-                                      </div>
-                                    </div>
+                                    <TableBlockEditor
+                                      block={block}
+                                      onChange={(updatedBlock) =>
+                                        updateContent(index, updatedBlock)
+                                      }
+                                    />
                                   )}
                                 </div>
                               )
@@ -1433,6 +1284,20 @@ export default function StagesPage() {
       </main>
 
       <Footer />
+
+      <TaskPreview
+        open={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        mode={
+          isBlitz ? "blitz" : round === 1 ? "round1" : "round2"
+        }
+        title={currentTask?.title}
+        description={currentTask?.description}
+        questions={currentTask?.questions}
+        content={round === 2 ? currentRound2Task?.content : []}
+        blitzQuestions={previewBlitzQuestions}
+        zone={selectedZone}
+      />
     </>
   );
 }
