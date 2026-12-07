@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export async function GET() {
   try {
+    console.log("ROUND2 PROGRESS API CALLED");
     const supabase = await createClient();
 
     const {
@@ -15,6 +16,36 @@ export async function GET() {
       return NextResponse.json(
         { error: "Unauthorized" },
         { status: 401 }
+      );
+    }
+
+    // Проверяем индивидуальное завершение второго тура
+    const { data: team, error: teamError } = await supabase
+      .from("teams")
+      .select("round2_finished_at")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (teamError || !team) {
+      console.error("Round two team error:", teamError);
+
+      return NextResponse.json(
+        { error: "Failed to load team" },
+        { status: 500 }
+      );
+    }
+
+    console.log("ROUND2 PROGRESS TEAM:", {
+      userId: user.id,
+      team,
+      finishedAt: team.round2_finished_at,
+    });
+
+    // Если команда завершила тур досрочно, запрещаем возвращение
+    if (team.round2_finished_at) {
+      return NextResponse.json(
+        { error: "ROUND2_FINISHED" },
+        { status: 410 }
       );
     }
 
@@ -34,11 +65,14 @@ export async function GET() {
       );
     }
 
-    // Если тур завершён или время уже вышло — возвращаем специальный код
+    console.log("ROUND2 PROGRESS GAME STATE:", gameState);
+
+    // Проверяем, истекло ли общее время второго тура
     const timerExpired =
       gameState.round2_ends_at !== null &&
       new Date(gameState.round2_ends_at).getTime() <= Date.now();
 
+    // Если тур завершён или время уже вышло — возвращаем специальный код
     if (gameState.round2_state === "ending" || timerExpired) {
       return NextResponse.json(
         { error: "ROUND2_FINISHED" },

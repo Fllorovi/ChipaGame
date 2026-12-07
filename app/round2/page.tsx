@@ -34,6 +34,7 @@ export default function RoundTwoPage() {
   const [unlockedZones, setUnlockedZones] = useState<number[]>([]);
   const [completedZones, setCompletedZones] = useState<number[]>([]);
   const [failedZones, setFailedZones] = useState<number[]>([]);
+  const [isEndingEarly, setIsEndingEarly] = useState(false);
 
   const [tasksByZone, setTasksByZone] = useState<
     Record<number, RoundTwoTask>
@@ -387,10 +388,38 @@ export default function RoundTwoPage() {
     setDialogueIndex(0);
   };
 
-  const handleEndEarly = () => {
-    setModalState("none");
-    setSelectedZone(null);
-  };
+  const handleEndEarly = async () => {
+  if (isEndingEarly) return;
+
+  setIsEndingEarly(true);
+  setApiError(null);
+
+  try {
+    // Сохраняем индивидуальное завершение второго тура
+    const response = await fetch("/api/round2/finish", {
+      method: "POST",
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error ?? "Не удалось завершить второй тур"
+      );
+    }
+
+    // Переводим только текущую команду на страницу рейтинга
+    router.replace("/rating");
+  } catch (error) {
+    setApiError(
+      error instanceof Error
+        ? error.message
+        : "Не удалось завершить второй тур"
+    );
+
+    setIsEndingEarly(false);
+  }
+};
 
   const currentDialogues = getDialoguesForPhase();
 
