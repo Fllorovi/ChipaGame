@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -192,6 +193,23 @@ export default function AdminTeamsPage() {
       return;
     }
 
+    // Сохраняем факт проведения отбора для запуска второго тура.
+    const { data: gameState, error: selectionError } = await supabase
+      .from("game_state")
+      .update({ round2_selection_completed: true })
+      .eq("id", 1)
+      .select("id")
+      .single();
+
+    if (selectionError || !gameState) {
+      console.error("Round 2 selection flag error:", selectionError);
+      setError(
+        "Статусы команд обновлены, но не удалось сохранить факт проведения отбора. Проверьте столбец round2_selection_completed и права доступа к game_state."
+      );
+      setIsApplying(false);
+      return;
+    }
+
     setTeams((currentTeams) =>
       currentTeams.map((team) => ({
         ...team,
@@ -200,7 +218,7 @@ export default function AdminTeamsPage() {
     );
 
     setSuccess(
-      `Отбор применён. Допущено команд: ${approvedIds.length}.`
+      `Отбор применён. Допущено команд: ${approvedIds.length}. Теперь можно запускать второй тур.`
     );
 
     setIsApplying(false);
