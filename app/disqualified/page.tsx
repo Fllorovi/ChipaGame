@@ -1,18 +1,64 @@
 
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 export default function DisqualifiedPage() {
+  const [reason, setReason] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Не допускаем повторной загрузки в React Strict Mode.
+  const hasStarted = useRef(false);
+
   useEffect(() => {
+    if (hasStarted.current) return;
+    hasStarted.current = true;
+
     const supabase = createClient();
 
-    async function signOut() {
-      await supabase.auth.signOut();
+    async function loadDisqualification() {
+      try {
+        const {
+          data: { user },
+          error: userError,
+        } = await supabase.auth.getUser();
+
+        if (userError) {
+          console.error("User loading error:", userError);
+        }
+
+        if (!user) {
+          console.error("Disqualified page: user session not found");
+          return;
+        }
+
+        const { data: team, error: teamError } = await supabase
+          .from("teams")
+          .select("disqualification_reason")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        if (teamError) {
+          console.error(
+            "Disqualification reason loading error:",
+            teamError
+          );
+          return;
+        }
+
+        const loadedReason =
+          team?.disqualification_reason?.trim() || null;
+
+        setReason(loadedReason);
+      } catch (error) {
+        console.error("Disqualified page error:", error);
+      } finally {
+        setIsLoading(false);
+      }
     }
 
-    void signOut();
+    void loadDisqualification();
   }, []);
 
   return (
@@ -75,6 +121,19 @@ export default function DisqualifiedPage() {
             Администраторы сочли ваши действия нарушающими правила игры.
             Доступ к игровому процессу для вашей команды закрыт.
           </p>
+
+          {/* Причина дисквалификации */}
+          {!isLoading && reason && (
+            <div className="mt-8 rounded-2xl border border-red-400/20 bg-red-500/[0.07] p-5 text-left">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-red-300">
+                Причина дисквалификации
+              </h2>
+
+              <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-white/80">
+                {reason}
+              </p>
+            </div>
+          )}
 
           <div className="mx-auto mt-9 h-px max-w-xs bg-gradient-to-r from-transparent via-red-400/40 to-transparent" />
 
