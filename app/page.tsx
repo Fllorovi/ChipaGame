@@ -3,7 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-
+import { createClient } from "@/lib/supabase/server";
+export const instant = false;
 const particles = [
   { x: "8%", y: "18%", size: 3, duration: "9s", delay: "-2s" },
   { x: "17%", y: "72%", size: 5, duration: "12s", delay: "-7s" },
@@ -43,7 +44,16 @@ const features = [
   },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  // Проверяем, авторизован ли пользователь
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const isLoggedIn = Boolean(user);
+
   return (
     <>
       <Header />
@@ -95,7 +105,6 @@ export default function HomePage() {
                 Игра начинается
                 <br />
                 с вашей команды
-
               </h1>
 
               <p className="mt-8 max-w-xl text-lg leading-relaxed text-blue-100/70 md:text-xl">
@@ -103,27 +112,33 @@ export default function HomePage() {
                 что именно вы достойны победы в ChipaGame.
               </p>
 
-
-              <div className="mt-10 flex flex-wrap items-center gap-5">
-                <Link
-                  href="/login"
-                  className="group flex w-64 items-center justify-center gap-3 rounded-xl bg-[#55A4FE] px-8 py-4 font-bold text-[#000C3A] shadow-xl shadow-blue-500/20 transition-all hover:-translate-y-1 hover:bg-[#78B7FF]"
-                >
-                  Войти в аккаунт
-                  <span className="transition-transform group-hover:translate-x-1">
-                    →
-                  </span>
-                </Link>
+              {/* Кнопки главного экрана */}
+              <div
+                className={`mt-10 flex flex-wrap items-center gap-5 ${
+                  isLoggedIn ? "justify-start" : ""
+                }`}
+              >
+                {!isLoggedIn && (
+                  <Link
+                    href="/login"
+                    className="group flex w-64 items-center justify-center gap-3 rounded-xl bg-[#55A4FE] px-8 py-4 font-bold text-[#000C3A] shadow-xl shadow-blue-500/20 transition-all hover:-translate-y-1 hover:bg-[#78B7FF]"
+                  >
+                    Войти в аккаунт
+                    <span className="transition-transform group-hover:translate-x-1">
+                      →
+                    </span>
+                  </Link>
+                )}
 
                 <a
                   href="#about"
-                  className="group flex w-64 items-center justify-center gap-3 rounded-xl border border-[#55A4FE] px-8 py-4 font-bold text-[#55A4FE] transition-all hover:-translate-y-1 hover:bg-[#55A4FE]/10"
+                  className="group flex w-64  justify-center gap-3 rounded-xl border border-[#55A4FE] px-8 py-4 font-bold text-[#55A4FE] transition-all hover:-translate-y-1 hover:bg-[#55A4FE]/10"
                 >
                   Узнать об игре
                 </a>
               </div>
 
-
+              {/* Этапы игры */}
               <div className="mt-14 flex items-center gap-8 border-t border-white/10 pt-8">
                 <div>
                   <p className="text-2xl font-black text-white">01</p>
