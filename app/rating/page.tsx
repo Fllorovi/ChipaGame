@@ -73,7 +73,6 @@ export default function RatingPage() {
     const [error, setError] = useState("");
     const [blitzInvitation, setBlitzInvitation] =
         useState<BlitzInvitationData | null>(null);
-    const [invitationDismissed, setInvitationDismissed] = useState(false);
 
     const loadRating = useCallback(async (silent = false) => {
         try {
@@ -538,10 +537,9 @@ export default function RatingPage() {
 
             <Footer />
 
-            {blitzInvitation?.show && !invitationDismissed && (
+            {blitzInvitation?.show &&  (
                 <BlitzInvitationCard
                     teamName={blitzInvitation.teamName ?? undefined}
-                    onClose={() => setInvitationDismissed(true)}
                     onAccept={() => {
                         window.location.href = "/round-blitz";
                     }}
