@@ -25,7 +25,7 @@ export default function MechanismWidget({
   return (
     <div className="absolute bottom-4 left-4 z-40">
       <div
-        className={`relative h-[170px] w-[235px] overflow-hidden rounded-xl border border-[#b99445]/70 bg-[#101211] shadow-[0_8px_35px_rgba(0,0,0,0.85),inset_0_0_18px_rgba(212,175,55,0.08)] ${
+        className={`relative h-[170px] w-[235px] overflow-hidden rounded-xl border-2 border-[#d4af37] bg-[#101211] shadow-[0_0_6px_rgba(212,175,55,0.4),0_8px_35px_rgba(0,0,0,0.85),inset_0_0_18px_rgba(212,175,55,0.08)] ${
           reacting ? "animate-[shake_0.5s_ease-in-out]" : ""
         }`}
         style={{

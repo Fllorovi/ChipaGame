@@ -42,6 +42,7 @@ export default function MechanismStage({
 
   return (
     <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+      {/* Основной фон — на весь экран */}
       <img
         src="/round2/0.png"
         alt="Установка"
@@ -49,6 +50,7 @@ export default function MechanismStage({
         draggable={false}
       />
 
+      {/* Дополнительные слои — совпадают с фоном по размеру */}
       {TASK_LAYERS.map((n) => {
         const isCompleted = completedZones.includes(n - 1);
 
@@ -57,12 +59,13 @@ export default function MechanismStage({
             key={`${n}-${isCompleted ? 1 : 0}`}
             src={`/round2/${n}_${isCompleted ? 1 : 0}.png`}
             alt=""
-            className="absolute inset-0 h-full w-full object-cover transition-opacity duration-700 pointer-events-none"
+            className="absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
             draggable={false}
           />
         );
       })}
 
+      {/* Игровые кубики */}
       <div className="absolute inset-0 pointer-events-none">
         {zones.map((zone, index) => {
           const isLocked = !unlockedZones.includes(index);
@@ -111,6 +114,10 @@ export default function MechanismStage({
                 text: "#fff5d6",
               };
 
+          const cubeSize = isCurrent
+            ? "clamp(48px, 6.5vw, 78px)"
+            : "clamp(42px, 5.5vw, 66px)";
+
           return (
             <button
               key={zone.id}
@@ -139,25 +146,31 @@ export default function MechanismStage({
             >
               {/* Указатель текущего задания */}
               {isCurrent && (
-                <div className="mb-2 flex flex-col items-center animate-[pulse_1.8s_ease-in-out_infinite]">
-                  <span className="rounded-full border border-amber-300 bg-black/90 px-3 py-1 text-[10px] font-black tracking-[0.18em] text-amber-200 shadow-[0_0_18px_rgba(255,190,60,0.65)]">
+                <div className="mb-1 flex flex-col items-center animate-[pulse_1.8s_ease-in-out_infinite]">
+                  <span className="rounded-full border border-amber-300 bg-black/90 px-2 py-1 text-[clamp(7px,0.85vw,10px)] font-black tracking-[0.12em] text-amber-200 shadow-[0_0_18px_rgba(255,190,60,0.65)] whitespace-nowrap">
                     ВЫ ЗДЕСЬ
                   </span>
-                  <span className="h-3 w-[2px] bg-amber-300 shadow-[0_0_8px_#ffd36a]" />
+                  <span className="h-2 w-[2px] bg-amber-300 shadow-[0_0_8px_#ffd36a]" />
                 </div>
               )}
 
               {/* Световое кольцо */}
               {isCurrent && (
-                <div className="absolute top-1/2 left-1/2 h-[78px] w-[78px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-amber-300/70 animate-ping opacity-30" />
+                <div
+                  className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-amber-300/70 animate-ping opacity-30"
+                  style={{
+                    width: "calc(" + cubeSize + " + 12px)",
+                    height: "calc(" + cubeSize + " + 12px)",
+                  }}
+                />
               )}
 
               {/* Технологический куб */}
               <svg
-                width={isCurrent ? "78" : "66"}
-                height={isCurrent ? "78" : "66"}
+                width={cubeSize}
+                height={cubeSize}
                 viewBox="0 0 120 120"
-                className="overflow-visible"
+                className="overflow-visible shrink-0"
                 aria-hidden="true"
               >
                 <defs>
@@ -165,22 +178,23 @@ export default function MechanismStage({
                     <stop offset="0%" stopColor={palette.top} />
                     <stop offset="100%" stopColor={palette.left} />
                   </linearGradient>
+
                   <linearGradient id={`left-${index}`} x1="0" y1="0" x2="1" y2="1">
                     <stop offset="0%" stopColor={palette.left} />
                     <stop offset="100%" stopColor="#171c25" />
                   </linearGradient>
+
                   <linearGradient id={`right-${index}`} x1="0" y1="0" x2="1" y2="1">
                     <stop offset="0%" stopColor={palette.right} />
                     <stop offset="100%" stopColor="#10151d" />
                   </linearGradient>
+
                   <radialGradient id={`core-${index}`}>
                     <stop offset="0%" stopColor="#ffffff" />
                     <stop offset="35%" stopColor={palette.core} />
                     <stop offset="100%" stopColor={palette.right} />
                   </radialGradient>
                 </defs>
-
-                
 
                 {/* Верхняя грань */}
                 <polygon
@@ -207,16 +221,36 @@ export default function MechanismStage({
                 />
 
                 {/* Панели на гранях */}
-                <path d="M20 43 L52 60 L52 96 L20 79 Z"
-                  fill="none" stroke="#ffffff" strokeOpacity=".22" strokeWidth="1.5" />
-                <path d="M68 60 L100 43 L100 79 L68 96 Z"
-                  fill="none" stroke="#ffffff" strokeOpacity=".18" strokeWidth="1.5" />
+                <path
+                  d="M20 43 L52 60 L52 96 L20 79 Z"
+                  fill="none"
+                  stroke="#ffffff"
+                  strokeOpacity=".22"
+                  strokeWidth="1.5"
+                />
+
+                <path
+                  d="M68 60 L100 43 L100 79 L68 96 Z"
+                  fill="none"
+                  stroke="#ffffff"
+                  strokeOpacity=".18"
+                  strokeWidth="1.5"
+                />
 
                 {/* Технические прорези */}
-                <path d="M27 51 L43 59 M27 57 L43 65 M27 63 L43 71"
-                  stroke={palette.edge} strokeWidth="2" opacity=".75" />
-                <path d="M77 58 L94 49 M77 65 L94 56 M77 72 L94 63"
-                  stroke={palette.edge} strokeWidth="2" opacity=".65" />
+                <path
+                  d="M27 51 L43 59 M27 57 L43 65 M27 63 L43 71"
+                  stroke={palette.edge}
+                  strokeWidth="2"
+                  opacity=".75"
+                />
+
+                <path
+                  d="M77 58 L94 49 M77 65 L94 56 M77 72 L94 63"
+                  stroke={palette.edge}
+                  strokeWidth="2"
+                  opacity=".65"
+                />
 
                 {/* Центральная панель */}
                 <polygon
@@ -228,17 +262,39 @@ export default function MechanismStage({
 
                 {/* Светящееся ядро */}
                 <circle cx="60" cy="33" r="10" fill={palette.core} opacity=".2" />
-                <circle cx="60" cy="33" r="6.5" fill={`url(#core-${index})`}
-                  stroke="#fff5ce" strokeWidth="1.2" />
+
+                <circle
+                  cx="60"
+                  cy="33"
+                  r="6.5"
+                  fill={`url(#core-${index})`}
+                  stroke="#fff5ce"
+                  strokeWidth="1.2"
+                />
 
                 {/* Болты */}
                 {[
-                  [19, 40], [101, 40], [19, 78], [101, 78],
-                  [60, 67], [60, 101],
+                  [19, 40],
+                  [101, 40],
+                  [19, 78],
+                  [101, 78],
+                  [60, 67],
+                  [60, 101],
                 ].map(([x, y], i) => (
                   <g key={i}>
-                    <circle cx={x} cy={y} r="3" fill="#242a32" stroke={palette.edge} strokeWidth="1" />
-                    <path d={`M${x - 1.5} ${y} h3`} stroke="#fff" strokeWidth=".8" />
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r="3"
+                      fill="#242a32"
+                      stroke={palette.edge}
+                      strokeWidth="1"
+                    />
+                    <path
+                      d={`M${x - 1.5} ${y} h3`}
+                      stroke="#fff"
+                      strokeWidth=".8"
+                    />
                   </g>
                 ))}
 
@@ -266,7 +322,7 @@ export default function MechanismStage({
 
               {/* Подпись */}
               <span
-                className={`mt-1 whitespace-nowrap rounded-md border px-2 py-1 text-[9px] font-bold uppercase tracking-wide backdrop-blur-md ${
+                className={`mt-1 max-w-[clamp(65px,12vw,150px)] overflow-hidden text-ellipsis whitespace-nowrap rounded-md border px-1.5 py-1 text-[clamp(7px,0.75vw,9px)] font-bold uppercase tracking-wide backdrop-blur-md ${
                   isCompleted
                     ? "border-green-400/60 bg-green-950/90 text-green-200"
                     : isFailed

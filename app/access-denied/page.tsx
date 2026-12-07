@@ -23,10 +23,14 @@ export default function AccessDeniedPage() {
             </span>
           </div>
 
-          {/* Символ завершённого этапа */}
-          <div className="relative mx-auto mb-6 flex h-[76px] w-[76px] items-center justify-center rounded-[25px] border border-cyan-200/20 bg-gradient-to-br from-cyan-300/20 to-blue-400/10 shadow-[0_0_35px_rgba(103,232,249,0.08)]">
-            <span className="text-4xl text-cyan-200">✦</span>
-            <span className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full border-[3px] border-[#192F56] bg-amber-300" />
+          {/* Увеличенная грустная Чипа */}
+          <div className="relative mx-auto mb-6 flex h-[110px] w-[110px] items-center justify-center overflow-visible rounded-[25px] border border-cyan-200/20 bg-gradient-to-br from-cyan-300/20 to-blue-400/10 shadow-[0_0_35px_rgba(103,232,249,0.08)]">
+            <img
+              src="/round1/11.png"
+              alt="Грустная Чипа"
+              className="h-[135px] w-[135px] object-contain drop-shadow-[0_8px_15px_rgba(0,0,0,0.35)]"
+              draggable={false}
+            />
           </div>
 
           <p className="mb-3 text-xs font-bold tracking-[0.24em] text-cyan-200/80">

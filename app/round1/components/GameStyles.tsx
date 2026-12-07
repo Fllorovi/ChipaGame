@@ -503,15 +503,37 @@ export default function GameStyles() {
       .island-react { animation: island-react-kf 0.8s ease-out; }
 
       /* ===== АДАПТИВ ===== */
-      @media (max-width: 1100px) {
-        .island-widget { transform: scale(0.72); transform-origin: bottom right; }
+      .island-widget {
+        transform: none;
+        transform-origin: bottom right;
+        max-width: calc(100vw - 24px);
       }
+
+      @media (max-width: 1100px) {
+        .island-widget {
+          transform: none;
+          transform-origin: bottom right;
+        }
+      }
+
       @media (max-width: 700px) {
         .zone-marker-ring,
         .zone-marker-completed-icon,
-        .zone-marker-failed-icon { width: 40px; height: 24px; }
-        .zone-marker-lock { width: 34px; height: 20px; }
-        .zone-marker-core { width: 14px; height: 9px; }
+        .zone-marker-failed-icon {
+          width: 40px;
+          height: 24px;
+        }
+
+        .zone-marker-lock {
+          width: 34px;
+          height: 20px;
+        }
+
+        .zone-marker-core {
+          width: 14px;
+          height: 9px;
+        }
+
         .zone-marker-label {
           max-width: 115px;
           overflow: hidden;
@@ -519,12 +541,41 @@ export default function GameStyles() {
           text-overflow: ellipsis;
           padding: 5px 9px;
         }
-        .map-footer { display: none; }
-        .island-widget { transform: scale(0.6); }
-        .end-early-btn { top: 16px; right: 16px; padding: 8px 14px; font-size: 10px; }
+
+        .map-footer {
+          display: none;
+        }
+
+        .island-widget {
+          transform: none;
+          transform-origin: bottom right;
+          right: max(12px, env(safe-area-inset-right));
+          bottom: max(12px, env(safe-area-inset-bottom));
+          max-width: calc(100vw - 24px);
+        }
+
+        .end-early-btn {
+          top: 16px;
+          right: 16px;
+          padding: 8px 14px;
+          font-size: 10px;
+        }
       }
+
+      @media (max-width: 380px) {
+        .island-widget {
+          right: 8px;
+          bottom: max(8px, env(safe-area-inset-bottom));
+          max-width: calc(100vw - 16px);
+        }
+      }
+
       @media (prefers-reduced-motion: reduce) {
-        .ocean-waves, .ocean-shimmer, .zone-marker-ring, .zone-marker-completed-icon, .zone-marker-core {
+        .ocean-waves,
+        .ocean-shimmer,
+        .zone-marker-ring,
+        .zone-marker-completed-icon,
+        .zone-marker-core {
           animation: none;
         }
       }
