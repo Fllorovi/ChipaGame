@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { zones } from "./zones";
-import { ROUND_SECONDS, computeWaterLevel } from "./constants";
+import { computeWaterLevel } from "./constants";
 import Timer from "./components/Timer";
 import ProgressBar from "./components/ProgressBar";
 import MechanismBackground from "./components/MechanismBackground";
@@ -58,18 +58,43 @@ export default function RoundTwoPage() {
   const [isSubmittingAnswer, setIsSubmittingAnswer] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
 
-  const [secondsLeft, setSecondsLeft] = useState(ROUND_SECONDS);
+  // Время окончания второго тура, полученное из базы данных
+  const [round2EndsAt, setRound2EndsAt] = useState<string | null>(null);
+
+  // Флаг загрузки серверного времени
+  const [isTimerLoaded, setIsTimerLoaded] = useState(false);
+
+  // Оставшееся время вычисляется по общей дате окончания тура
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
 
   useEffect(() => {
-    const id = setInterval(() => {
-      setSecondsLeft((seconds) => (seconds > 0 ? seconds - 1 : 0));
-    }, 1000);
+    if (!round2EndsAt) return;
 
-    return () => clearInterval(id);
-  }, []);
+    const endTime = new Date(round2EndsAt).getTime();
 
-  const timeUp = secondsLeft === 0;
+    // Обновляем таймер относительно серверного времени окончания
+    function updateTimer() {
+      const remaining = Math.max(
+        0,
+        Math.ceil((endTime - Date.now()) / 1000)
+      );
 
+      setSecondsLeft(remaining);
+    }
+
+    updateTimer();
+
+    const interval = setInterval(updateTimer, 1000);
+
+    return () => clearInterval(interval);
+  }, [round2EndsAt]);
+
+  const timeUp =
+    isTimerLoaded &&
+    round2EndsAt !== null &&
+    secondsLeft === 0;
+
+  // После окончания общего времени переводим команду на страницу рейтинга
   useEffect(() => {
     if (timeUp) {
       router.replace("/rating");
@@ -98,13 +123,25 @@ export default function RoundTwoPage() {
   useEffect(() => {
     async function loadProgress() {
       try {
+        // Загружаем задания и сохранённые ответы
         const response = await fetch("/api/round2/progress");
 
-        if (!response.ok) {
-          throw new Error("Не удалось загрузить данные второго раунда");
+        const data = await response.json();
+
+        // Если второй тур завершён, сразу отправляем команду на рейтинг
+        if (
+          response.status === 410 &&
+          data.error === "ROUND2_FINISHED"
+        ) {
+          router.replace("/rating");
+          return;
         }
 
-        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(
+            data.error ?? "Не удалось загрузить данные второго раунда"
+          );
+        }
 
         const loadedTasks: RoundTwoTask[] = data.tasks ?? [];
         const answers: SavedAnswer[] = data.answers ?? [];
@@ -166,20 +203,50 @@ export default function RoundTwoPage() {
         setWaterLevel(
           computeWaterLevel(completed.length, failed.length)
         );
+
+        // Получаем общее время окончания второго тура
+        const timerResponse = await fetch("/api/round2/start", {
+          method: "POST",
+        });
+
+        const timerData = await timerResponse.json();
+
+        // Если тур завершился между двумя запросами, отправляем команду на рейтинг
+        if (
+          timerResponse.status === 409 &&
+          timerData.error === "ROUND2_NOT_AVAILABLE"
+        ) {
+          router.replace("/rating");
+          return;
+        }
+
+        if (!timerResponse.ok) {
+          throw new Error(
+            timerData.error ?? "Не удалось запустить второй тур"
+          );
+        }
+
+        if (!timerData.startedAt || !timerData.endsAt) {
+          throw new Error("Не удалось получить время второго тура");
+        }
+
+        setRound2EndsAt(timerData.endsAt);
       } catch (error) {
         console.error("Ошибка загрузки второго раунда:", error);
+
         setApiError(
           error instanceof Error
             ? error.message
             : "Не удалось загрузить игру"
         );
       } finally {
+        setIsTimerLoaded(true);
         setIsLoadingProgress(false);
       }
     }
 
     loadProgress();
-  }, []);
+  }, [router]);
 
   const handleZoneClick = (index: number) => {
     const zone = zones[index];
@@ -351,7 +418,7 @@ export default function RoundTwoPage() {
         </div>
       )}
 
-      <Timer secondsLeft={secondsLeft} />
+      <Timer secondsLeft={secondsLeft ?? 0} />
 
       <ProgressBar
         completed={completedZones.length}

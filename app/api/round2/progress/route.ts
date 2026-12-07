@@ -18,7 +18,35 @@ export async function GET() {
       );
     }
 
-    // Загружаем задания второго раунда из Supabase
+    // Проверяем состояние второго тура до загрузки заданий
+    const { data: gameState, error: gameStateError } = await supabase
+      .from("game_state")
+      .select("round2_state, round2_ends_at")
+      .eq("id", 1)
+      .single();
+
+    if (gameStateError || !gameState) {
+      console.error("Round two game state error:", gameStateError);
+
+      return NextResponse.json(
+        { error: "Failed to load game state" },
+        { status: 500 }
+      );
+    }
+
+    // Если тур завершён или время уже вышло — возвращаем специальный код
+    const timerExpired =
+      gameState.round2_ends_at !== null &&
+      new Date(gameState.round2_ends_at).getTime() <= Date.now();
+
+    if (gameState.round2_state === "ending" || timerExpired) {
+      return NextResponse.json(
+        { error: "ROUND2_FINISHED" },
+        { status: 410 }
+      );
+    }
+
+    // Загружаем задания второго раунда
     const { data: tasks, error: tasksError } = await supabase
       .from("round2_tasks")
       .select("zone_id, title, description, questions, content, is_active")

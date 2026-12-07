@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -13,6 +14,7 @@ type RatingTeam = {
     round2CorrectAnswers: number;
     round2TotalQuestions: number;
     place: number;
+    round2Place: number;
 };
 
 const particles = Array.from({ length: 90 }, (_, index) => ({
@@ -60,6 +62,7 @@ const leaderStyles = {
 export default function RatingPage() {
     const [rating, setRating] = useState<RatingTeam[]>([]);
     const [round1State, setRound1State] = useState("");
+    const [round2State, setRound2State] = useState("");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
@@ -81,6 +84,7 @@ export default function RatingPage() {
 
             setRating(data.rating ?? []);
             setRound1State(data.round1State ?? "");
+            setRound2State(data.round2State ?? "");
             setError("");
         } catch {
             setError("Не удалось загрузить рейтинг. Попробуйте ещё раз.");
@@ -105,15 +109,24 @@ export default function RatingPage() {
     }, [loadRating]);
 
     // Проверяем, появились ли результаты первого тура.
-    const hasResults = rating.some(
+    const hasRound1Results = rating.some(
         (team) => team.round1CorrectAnswers > 0
     );
 
-    // Пьедестал появляется только после завершения первого тура.
-    const showRound1Podium = round1State === "ending" && hasResults;
+    // Проверяем, появились ли результаты второго тура.
+    const hasRound2Results = rating.some(
+        (team) => team.round2CorrectAnswers > 0
+    );
+
+    // Пьедесталы появляются только после завершения соответствующего тура.
+    const showRound1Podium =
+        round1State === "ending" && hasRound1Results;
+
+    const showRound2Podium =
+        round2State === "ending" && hasRound2Results;
 
     // Второе место слева, первое по центру, третье справа.
-    const podiumTeams = [
+    const round1PodiumTeams = [
         rating.find(
             (team) => team.place === 2 && team.round1CorrectAnswers > 0
         ),
@@ -122,6 +135,19 @@ export default function RatingPage() {
         ),
         rating.find(
             (team) => team.place === 3 && team.round1CorrectAnswers > 0
+        ),
+    ];
+
+    // Пьедестал второго тура строится только по очкам второго тура.
+    const round2PodiumTeams = [
+        rating.find(
+            (team) => team.round2Place === 2 && team.round2CorrectAnswers > 0
+        ),
+        rating.find(
+            (team) => team.round2Place === 1 && team.round2CorrectAnswers > 0
+        ),
+        rating.find(
+            (team) => team.round2Place === 3 && team.round2CorrectAnswers > 0
         ),
     ];
 
@@ -192,68 +218,144 @@ export default function RatingPage() {
                         </button>
                     </div>
 
-                    {/* Пьедестал лидеров первого тура */}
+                    {/* Пьедестал первого тура */}
                     {!loading &&
                         !error &&
                         rating.length > 0 &&
                         showRound1Podium && (
-                            <div className="mb-12 grid grid-cols-3 items-end gap-3 sm:gap-6">
-                                {podiumTeams.map((team, index) => {
-                                    if (!team) {
+                            <>
+                                <h2 className="mb-5 text-xl font-black sm:text-2xl">
+                                    Результаты первого тура
+                                </h2>
+
+                                <div className="mb-12 grid grid-cols-3 items-end gap-3 sm:gap-6">
+                                    {round1PodiumTeams.map((team, index) => {
+                                        if (!team) {
+                                            return (
+                                                <div
+                                                    key={`round1-empty-${index}`}
+                                                    aria-hidden="true"
+                                                />
+                                            );
+                                        }
+
+                                        const style =
+                                            leaderStyles[
+                                                team.place as keyof typeof leaderStyles
+                                            ];
+
+                                        if (!style) {
+                                            return null;
+                                        }
+
                                         return (
-                                            <div
-                                                key={`empty-${index}`}
-                                                aria-hidden="true"
-                                            />
+                                            <article
+                                                key={team.teamId}
+                                                className={`relative flex min-w-0 flex-col items-center justify-center overflow-hidden rounded-2xl border bg-gradient-to-b ${style.color} ${style.border} ${style.height} px-2 py-3 text-center shadow-[0_10px_40px_rgba(0,0,0,0.15)] backdrop-blur-md sm:rounded-3xl sm:px-5 sm:py-5`}
+                                            >
+                                                <span
+                                                    className={`block max-w-full leading-none font-black ${style.medal} ${style.spacing}`}
+                                                >
+                                                    {team.place === 1
+                                                        ? "★"
+                                                        : team.place === 2
+                                                            ? "◆"
+                                                            : "✦"}
+                                                </span>
+
+                                                <p
+                                                    className={`mb-1 font-bold uppercase tracking-wider ${style.position}`}
+                                                >
+                                                    {team.place} место
+                                                </p>
+
+                                                <h3
+                                                    className={`w-full break-words font-extrabold leading-tight text-white ${style.name}`}
+                                                >
+                                                    {team.teamName}
+                                                </h3>
+
+                                                <p
+                                                    className={`mt-2 font-black leading-none text-white ${style.score}`}
+                                                >
+                                                    {team.round1CorrectAnswers}/
+                                                    {team.round1TotalQuestions}
+                                                </p>
+                                            </article>
                                         );
-                                    }
+                                    })}
+                                </div>
+                            </>
+                        )}
 
-                                    const style =
-                                        leaderStyles[
-                                            team.place as keyof typeof leaderStyles
-                                        ];
+                    {/* Пьедестал второго тура */}
+                    {!loading &&
+                        !error &&
+                        rating.length > 0 &&
+                        showRound2Podium && (
+                            <>
+                                <h2 className="mb-5 text-xl font-black sm:text-2xl">
+                                    Результаты второго тура
+                                </h2>
 
-                                    if (!style) {
-                                        return null;
-                                    }
+                                <div className="mb-12 grid grid-cols-3 items-end gap-3 sm:gap-6">
+                                    {round2PodiumTeams.map((team, index) => {
+                                        if (!team) {
+                                            return (
+                                                <div
+                                                    key={`round2-empty-${index}`}
+                                                    aria-hidden="true"
+                                                />
+                                            );
+                                        }
 
-                                    return (
-                                        <article
-                                            key={team.teamId}
-                                            className={`relative flex min-w-0 flex-col items-center justify-center overflow-hidden rounded-2xl border bg-gradient-to-b ${style.color} ${style.border} ${style.height} px-2 py-3 text-center shadow-[0_10px_40px_rgba(0,0,0,0.15)] backdrop-blur-md sm:rounded-3xl sm:px-5 sm:py-5`}
-                                        >
-                                            <span
-                                                className={`block max-w-full leading-none font-black ${style.medal} ${style.spacing}`}
+                                        const style =
+                                            leaderStyles[
+                                                team.round2Place as keyof typeof leaderStyles
+                                            ];
+
+                                        if (!style) {
+                                            return null;
+                                        }
+
+                                        return (
+                                            <article
+                                                key={team.teamId}
+                                                className={`relative flex min-w-0 flex-col items-center justify-center overflow-hidden rounded-2xl border bg-gradient-to-b ${style.color} ${style.border} ${style.height} px-2 py-3 text-center shadow-[0_10px_40px_rgba(0,0,0,0.15)] backdrop-blur-md sm:rounded-3xl sm:px-5 sm:py-5`}
                                             >
-                                                {team.place === 1
-                                                    ? "★"
-                                                    : team.place === 2
-                                                        ? "◆"
-                                                        : "✦"}
-                                            </span>
+                                                <span
+                                                    className={`block max-w-full leading-none font-black ${style.medal} ${style.spacing}`}
+                                                >
+                                                    {team.round2Place === 1
+                                                        ? "★"
+                                                        : team.round2Place === 2
+                                                            ? "◆"
+                                                            : "✦"}
+                                                </span>
 
-                                            <p
-                                                className={`mb-1 font-bold uppercase tracking-wider ${style.position}`}
-                                            >
-                                                {team.place} место
-                                            </p>
+                                                <p
+                                                    className={`mb-1 font-bold uppercase tracking-wider ${style.position}`}
+                                                >
+                                                    {team.round2Place} место
+                                                </p>
 
-                                            <h3
-                                                className={`w-full break-words font-extrabold leading-tight text-white ${style.name}`}
-                                            >
-                                                {team.teamName}
-                                            </h3>
+                                                <h3
+                                                    className={`w-full break-words font-extrabold leading-tight text-white ${style.name}`}
+                                                >
+                                                    {team.teamName}
+                                                </h3>
 
-                                            <p
-                                                className={`mt-2 font-black leading-none text-white ${style.score}`}
-                                            >
-                                                {team.round1CorrectAnswers}/
-                                                {team.round1TotalQuestions}
-                                            </p>
-                                        </article>
-                                    );
-                                })}
-                            </div>
+                                                <p
+                                                    className={`mt-2 font-black leading-none text-white ${style.score}`}
+                                                >
+                                                    {team.round2CorrectAnswers}/
+                                                    {team.round2TotalQuestions}
+                                                </p>
+                                            </article>
+                                        );
+                                    })}
+                                </div>
+                            </>
                         )}
 
                     {/* Состояние загрузки */}
@@ -294,7 +396,7 @@ export default function RatingPage() {
                         </div>
                     ) : (
                         <>
-                            {!hasResults && (
+                            {!hasRound1Results && (
                                 <div className="mb-8 rounded-3xl border border-[#55A4FE]/20 bg-[#55A4FE]/[0.06] px-6 py-10 text-center backdrop-blur-md">
                                     <p className="text-xl font-bold text-white">
                                         Здесь появятся лидеры после первых
@@ -322,7 +424,7 @@ export default function RatingPage() {
                                         {/* Команды */}
                                         <div className="divide-y divide-white/[0.07]">
                                             {rating.map((team, index) => {
-                                                const displayPlace = hasResults
+                                                const displayPlace = hasRound1Results
                                                     ? team.round1CorrectAnswers === 0
                                                         ? index + 1
                                                         : team.place
@@ -411,8 +513,7 @@ export default function RatingPage() {
                                 <p>Всего команд: {rating.length}</p>
 
                                 <p>
-                                    Места определяются по результатам первого
-                                    тура
+                                    Места в таблице определяются по результатам первого тура
                                 </p>
                             </div>
                         </>

@@ -3,7 +3,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { zones } from "./zones";
-import { tasks } from "./tasks";
 import { computeWaterLevel } from "./constants";
 import Timer from "./components/Timer";
 import ProgressBar from "./components/ProgressBar";
