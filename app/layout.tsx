@@ -1,8 +1,11 @@
 
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+
 import DisqualificationGuard from "@/components/auth/DisqualificationGuard";
 import AccessStatusGuard from "@/components/auth/AccessStatusGuard";
+import BlitzInvitationGlobal from "@/components/BlitzInvitationGlobal";
+
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -21,6 +24,7 @@ export default function RootLayout({
       <body>
         <DisqualificationGuard />
         <AccessStatusGuard />
+        <BlitzInvitationGlobal />
         {children}
       </body>
     </html>
