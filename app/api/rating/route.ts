@@ -11,6 +11,13 @@ type RatingResult = {
     round2_total_questions: number;
 };
 
+type BlitzResult = {
+    team_id: string;
+    score: number;
+    elapsed_seconds: number;
+    completed_at: string | null;
+};
+
 type RatingTeam = {
     teamId: string;
     teamName: string;
@@ -20,6 +27,12 @@ type RatingTeam = {
     round2TotalQuestions: number;
     place: number;
     round2Place: number;
+};
+
+type RatingTeamWithBlitz = RatingTeam & {
+    blitzScore: number | null;
+    blitzElapsedSeconds: number | null;
+    blitzCompleted: boolean;
 };
 
 export async function GET() {
@@ -83,8 +96,6 @@ export async function GET() {
                     .eq("access_status", "approved")
                     .eq("is_disqualified", false);
 
-            // Если проверить допуск не удалось,
-            // не показываем рейтинг без фильтрации.
             if (eligibleError || !eligibleTeams) {
                 console.error(
                     "Eligible teams loading error:",
@@ -92,7 +103,9 @@ export async function GET() {
                 );
 
                 return NextResponse.json(
-                    { error: "Не удалось проверить список участников второго тура" },
+                    {
+                        error: "Не удалось проверить список участников второго тура",
+                    },
                     { status: 500 }
                 );
             }
@@ -116,26 +129,18 @@ export async function GET() {
             round2TotalQuestions: team.round2_total_questions,
         }));
 
-        // Сортируем команды исключительно по результатам первого тура.
+        // Сортируем команды первого тура.
         const round1Sorted = [...rating].sort(
             (a, b) =>
                 b.round1CorrectAnswers - a.round1CorrectAnswers
         );
 
-        // Сортируем команды исключительно по результатам второго тура.
-        const round2Sorted = [...rating].sort(
-            (a, b) =>
-                b.round2CorrectAnswers - a.round2CorrectAnswers
-        );
-
-        // Создаём отдельные таблицы мест для каждого тура.
+        // Рассчитываем места первого тура.
         const round1Places = new Map<string, number>();
-        const round2Places = new Map<string, number>();
 
         let currentPlace = 0;
         let previousScore: number | null = null;
 
-        // Пересчитываем места первого тура среди оставшихся команд.
         round1Sorted.forEach((team, index) => {
             if (team.round1CorrectAnswers !== previousScore) {
                 currentPlace = index + 1;
@@ -145,28 +150,186 @@ export async function GET() {
             round1Places.set(team.teamId, currentPlace);
         });
 
-        currentPlace = 0;
-        previousScore = null;
+        // Загружаем результаты блица только после завершения отбора.
+        let blitzResults: BlitzResult[] = [];
 
-        // Пересчитываем места второго тура независимо от первого.
-        round2Sorted.forEach((team, index) => {
-            if (team.round2CorrectAnswers !== previousScore) {
-                currentPlace = index + 1;
-                previousScore = team.round2CorrectAnswers;
+        if (gameState.round2_selection_completed === true) {
+            const { data: blitzData, error: blitzError } =
+                await supabase
+                    .from("blitz_results")
+                    .select(
+                        "team_id, score, elapsed_seconds, completed_at"
+                    );
+
+            if (blitzError) {
+                console.error(
+                    "Blitz results loading error:",
+                    blitzError
+                );
+
+                return NextResponse.json(
+                    { error: "Не удалось получить результаты блица" },
+                    { status: 500 }
+                );
             }
 
-            round2Places.set(team.teamId, currentPlace);
+            blitzResults = (blitzData ?? []) as BlitzResult[];
+        }
+
+        const blitzByTeam = new Map(
+            blitzResults.map((result) => [
+                result.team_id,
+                result,
+            ])
+        );
+
+        // Добавляем результаты блица к командам.
+        const teamsWithBlitz: RatingTeamWithBlitz[] = rating.map(
+            (team) => {
+                const blitz = blitzByTeam.get(team.teamId);
+
+                return {
+                    ...team,
+                    place: round1Places.get(team.teamId) ?? 0,
+                    round2Place: 0,
+                    blitzScore:
+                        blitz?.completed_at
+                            ? blitz.score
+                            : null,
+                    blitzElapsedSeconds:
+                        blitz?.completed_at
+                            ? blitz.elapsed_seconds
+                            : null,
+                    blitzCompleted: Boolean(blitz?.completed_at),
+                };
+            }
+        );
+
+        // Группируем команды по результатам второго тура.
+        const round2Groups = new Map<
+            number,
+            RatingTeamWithBlitz[]
+        >();
+
+        teamsWithBlitz.forEach((team) => {
+            const group =
+                round2Groups.get(team.round2CorrectAnswers) ?? [];
+
+            group.push(team);
+
+            round2Groups.set(
+                team.round2CorrectAnswers,
+                group
+            );
         });
 
-        // Добавляем оба рассчитанных места к каждой команде.
-        const rankedTeams: RatingTeam[] = rating.map((team) => ({
-            ...team,
-            place: round1Places.get(team.teamId) ?? 0,
-            round2Place: round2Places.get(team.teamId) ?? 0,
-        }));
+        // Сортируем группы по результатам второго тура.
+        const sortedScores = [...round2Groups.keys()].sort(
+            (a, b) => b - a
+        );
+
+        const round2Places = new Map<string, number>();
+
+        let position = 1;
+
+        for (const score of sortedScores) {
+            const group = round2Groups.get(score) ?? [];
+
+            // Если в группе только одна команда,
+            // блиц для определения места не требуется.
+            if (group.length === 1) {
+                round2Places.set(
+                    group[0].teamId,
+                    position
+                );
+
+                position += 1;
+                continue;
+            }
+
+            // Проверяем, завершили ли все команды группы блиц.
+            const allBlitzCompleted = group.every(
+                (team) => team.blitzCompleted
+            );
+
+            // Пока не все завершили блиц,
+            // сохраняем одинаковое место для всей группы.
+            if (!allBlitzCompleted) {
+                group.forEach((team) => {
+                    round2Places.set(team.teamId, position);
+                });
+
+                position += group.length;
+                continue;
+            }
+
+            // Все команды завершили блиц.
+            // Сортируем по баллам блица, затем по времени.
+            const sortedGroup = [...group].sort((a, b) => {
+                const scoreDifference =
+                    (b.blitzScore ?? 0) -
+                    (a.blitzScore ?? 0);
+
+                if (scoreDifference !== 0) {
+                    return scoreDifference;
+                }
+
+                return (
+                    (a.blitzElapsedSeconds ?? 0) -
+                    (b.blitzElapsedSeconds ?? 0)
+                );
+            });
+
+            // Рассчитываем места с учётом равенства
+            // результатов и времени блица.
+            let groupPlace = position;
+            let previousBlitzScore: number | null = null;
+            let previousBlitzTime: number | null = null;
+
+            sortedGroup.forEach((team, index) => {
+                const currentBlitzScore = team.blitzScore ?? 0;
+                const currentBlitzTime =
+                    team.blitzElapsedSeconds ?? 0;
+
+                if (
+                    currentBlitzScore !== previousBlitzScore ||
+                    currentBlitzTime !== previousBlitzTime
+                ) {
+                    groupPlace = position + index;
+                    previousBlitzScore = currentBlitzScore;
+                    previousBlitzTime = currentBlitzTime;
+                }
+
+                round2Places.set(
+                    team.teamId,
+                    groupPlace
+                );
+            });
+
+            position += group.length;
+        }
+
+        // Формируем итоговый рейтинг.
+        const rankedTeams: RatingTeam[] = teamsWithBlitz.map(
+            (team) => ({
+                teamId: team.teamId,
+                teamName: team.teamName,
+                round1CorrectAnswers: team.round1CorrectAnswers,
+                round1TotalQuestions: team.round1TotalQuestions,
+                round2CorrectAnswers: team.round2CorrectAnswers,
+                round2TotalQuestions: team.round2TotalQuestions,
+                place: team.place,
+                round2Place:
+                    round2Places.get(team.teamId) ?? 0,
+            })
+        );
 
         // Таблица остаётся отсортированной по первому туру.
-        rankedTeams.sort((a, b) => a.place - b.place);
+        rankedTeams.sort(
+            (a, b) =>
+                a.place - b.place ||
+                a.teamName.localeCompare(b.teamName, "ru")
+        );
 
         return NextResponse.json({
             rating: rankedTeams,
