@@ -41,9 +41,8 @@ export default function DisqualificationGuard() {
 
         teamId = team.id;
 
-        if (team.is_disqualified) {
+        if (team.is_disqualified && pathname !== "/disqualified") {
           router.replace("/disqualified");
-          await supabase.auth.signOut();
         }
       } catch (error) {
         console.error("Disqualification check error:", error);

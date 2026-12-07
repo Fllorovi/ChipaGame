@@ -39,6 +39,9 @@ export default function AdminTeamsPage() {
     null
   );
 
+  const [selectedTeam, setSelectedTeam] = useState<Team | null>(null);
+  const [disqualificationReason, setDisqualificationReason] = useState("");
+
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -134,7 +137,6 @@ export default function AdminTeamsPage() {
     setSuccess("");
 
     const eligibleTeams = teams.filter((team) => !team.isDisqualified);
-
     const count = Number(teamLimit);
 
     if (
@@ -224,30 +226,38 @@ export default function AdminTeamsPage() {
     setIsApplying(false);
   }
 
+  // Открываем модальное окно для дисквалификации
+  // или сразу восстанавливаем уже дисквалифицированную команду.
   async function handleToggleDisqualification(team: Team) {
     if (processingTeamId || isApplying) return;
 
     setError("");
     setSuccess("");
+
+    if (!team.isDisqualified) {
+      setSelectedTeam(team);
+      setDisqualificationReason("");
+      return;
+    }
+
     setProcessingTeamId(team.id);
 
-    const newValue = !team.isDisqualified;
     const supabase = createClient();
 
     try {
       const { data, error: updateError } = await supabase
         .from("teams")
         .update({
-          is_disqualified: newValue,
-          ...(newValue ? { access_status: "denied" } : {}),
+          is_disqualified: false,
+          disqualification_reason: null,
         })
         .eq("id", team.id)
         .select("id, is_disqualified, access_status")
         .single();
 
       if (updateError || !data) {
-        console.error("Disqualification update error:", updateError);
-        setError("Не удалось изменить статус дисквалификации.");
+        console.error("Disqualification restore error:", updateError);
+        setError("Не удалось восстановить команду.");
         return;
       }
 
@@ -264,13 +274,68 @@ export default function AdminTeamsPage() {
       );
 
       setSuccess(
-        data.is_disqualified
-          ? `Команда «${team.name}» дисквалифицирована и исключена из отбора.`
-          : `Команда «${team.name}» восстановлена. Её можно включить в отбор.`
+        `Команда «${team.name}» восстановлена. Её можно включить в отбор.`
       );
     } catch (error) {
+      console.error("Disqualification restore error:", error);
+      setError("Произошла ошибка при восстановлении команды.");
+    } finally {
+      setProcessingTeamId(null);
+    }
+  }
+
+  // Подтверждаем дисквалификацию и сохраняем её причину.
+  async function handleConfirmDisqualification() {
+    if (!selectedTeam || processingTeamId || isApplying) return;
+
+    const team = selectedTeam;
+    const reason = disqualificationReason.trim();
+
+    setError("");
+    setSuccess("");
+    setProcessingTeamId(team.id);
+
+    const supabase = createClient();
+
+    try {
+      const { data, error: updateError } = await supabase
+        .from("teams")
+        .update({
+          is_disqualified: true,
+          access_status: "denied",
+          disqualification_reason: reason || null,
+        })
+        .eq("id", team.id)
+        .select("id, is_disqualified, access_status")
+        .single();
+
+      if (updateError || !data) {
+        console.error("Disqualification update error:", updateError);
+        setError("Не удалось дисквалифицировать команду.");
+        return;
+      }
+
+      setTeams((currentTeams) =>
+        currentTeams.map((item) =>
+          item.id === team.id
+            ? {
+                ...item,
+                isDisqualified: data.is_disqualified,
+                accessStatus: data.access_status as AccessStatus,
+              }
+            : item
+        )
+      );
+
+      setSuccess(
+        `Команда «${team.name}» дисквалифицирована и исключена из отбора.`
+      );
+
+      setSelectedTeam(null);
+      setDisqualificationReason("");
+    } catch (error) {
       console.error("Disqualification error:", error);
-      setError("Произошла ошибка при изменении статуса дисквалификации.");
+      setError("Произошла ошибка при дисквалификации команды.");
     } finally {
       setProcessingTeamId(null);
     }
@@ -487,6 +552,91 @@ export default function AdminTeamsPage() {
       </main>
 
       <Footer />
+
+      {/* Модальное окно подтверждения дисквалификации */}
+      {selectedTeam && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !processingTeamId) {
+              setSelectedTeam(null);
+              setDisqualificationReason("");
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="disqualification-title"
+            className="w-full max-w-lg rounded-3xl border border-red-400/20 bg-[#0B1B4D] p-6 shadow-[0_20px_80px_rgba(0,0,0,0.55)] sm:p-8"
+          >
+            <div className="mb-5">
+              <div className="mb-3 text-xs font-black uppercase tracking-[0.25em] text-red-300">
+                ChipaGame / Administration
+              </div>
+
+              <h2
+                id="disqualification-title"
+                className="text-2xl font-black text-white"
+              >
+                Дисквалификация команды
+              </h2>
+
+              <p className="mt-2 text-sm leading-relaxed text-white/55">
+                Команда «{selectedTeam.name}» будет дисквалифицирована и
+                исключена из отбора.
+              </p>
+            </div>
+
+            <label
+              htmlFor="disqualification-reason"
+              className="mb-2 block text-sm font-bold text-white/75"
+            >
+              Причина
+              <span className="ml-2 font-normal text-white/35">
+                (необязательно)
+              </span>
+            </label>
+
+            <textarea
+              id="disqualification-reason"
+              value={disqualificationReason}
+              onChange={(event) =>
+                setDisqualificationReason(event.target.value)
+              }
+              placeholder="Укажите причину дисквалификации..."
+              rows={4}
+              maxLength={1000}
+              className="w-full resize-y rounded-xl border border-white/10 bg-[#10295A] px-4 py-3 text-sm text-white outline-none transition-colors placeholder:text-white/30 focus:border-[#55A4FE] focus:ring-2 focus:ring-[#55A4FE]/20"
+            />
+
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedTeam(null);
+                  setDisqualificationReason("");
+                }}
+                disabled={processingTeamId === selectedTeam.id}
+                className="rounded-xl border border-white/10 bg-white/[0.04] px-5 py-3 text-sm font-bold text-white/70 transition-colors hover:bg-white/10 disabled:opacity-50"
+              >
+                Отмена
+              </button>
+
+              <button
+                type="button"
+                onClick={handleConfirmDisqualification}
+                disabled={processingTeamId === selectedTeam.id}
+                className="rounded-xl border border-red-400/20 bg-red-500/15 px-5 py-3 text-sm font-bold text-red-300 transition-colors hover:bg-red-500/25 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {processingTeamId === selectedTeam.id
+                  ? "Дисквалификация..."
+                  : "Дисквалифицировать"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
