@@ -21,6 +21,7 @@ export default function AccessStatusGuard() {
       "/lobby",
       "/round2-promo",
       "/round2",
+      "/rating",
     ];
 
     async function checkAccessStatus() {
@@ -70,7 +71,7 @@ export default function AccessStatusGuard() {
           return;
         }
 
-        // Допущенные команды могут находиться в лобби и проходить второй тур
+        // Допущенные команды могут находиться на разрешённых страницах
         if (team.access_status === "approved") {
           const isAllowedPath = allowedApprovedPaths.some(
             (path) => pathname === path

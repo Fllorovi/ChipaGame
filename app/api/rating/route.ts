@@ -26,6 +26,7 @@ export async function GET() {
     try {
         const supabase = await createClient();
 
+        // Проверяем авторизацию.
         const {
             data: { user },
             error: authError,
@@ -35,6 +36,24 @@ export async function GET() {
             return NextResponse.json(
                 { error: "Необходима авторизация" },
                 { status: 401 }
+            );
+        }
+
+        // Получаем состояние игры и флаг завершения отбора.
+        const { data: gameState, error: stateError } = await supabase
+            .from("game_state")
+            .select(
+                "round1_state, round2_state, round2_selection_completed"
+            )
+            .eq("id", 1)
+            .single();
+
+        if (stateError || !gameState) {
+            console.error("Game state error:", stateError);
+
+            return NextResponse.json(
+                { error: "Не удалось получить состояние игры" },
+                { status: 500 }
             );
         }
 
@@ -52,23 +71,40 @@ export async function GET() {
             );
         }
 
-        // Получаем состояния обоих туров.
-        const { data: gameState, error: stateError } = await supabase
-            .from("game_state")
-            .select("round1_state, round2_state")
-            .eq("id", 1)
-            .single();
+        let results = (data ?? []) as RatingResult[];
 
-        if (stateError || !gameState) {
-            console.error("Game state error:", stateError);
+        // После завершения ручного отбора оставляем
+        // только допущенные и не дисквалифицированные команды.
+        if (gameState.round2_selection_completed === true) {
+            const { data: eligibleTeams, error: eligibleError } =
+                await supabase
+                    .from("teams")
+                    .select("id")
+                    .eq("access_status", "approved")
+                    .eq("is_disqualified", false);
 
-            return NextResponse.json(
-                { error: "Не удалось получить состояние игры" },
-                { status: 500 }
+            // Если проверить допуск не удалось,
+            // не показываем рейтинг без фильтрации.
+            if (eligibleError || !eligibleTeams) {
+                console.error(
+                    "Eligible teams loading error:",
+                    eligibleError
+                );
+
+                return NextResponse.json(
+                    { error: "Не удалось проверить список участников второго тура" },
+                    { status: 500 }
+                );
+            }
+
+            const eligibleIds = new Set(
+                eligibleTeams.map((team) => team.id)
+            );
+
+            results = results.filter((team) =>
+                eligibleIds.has(team.team_id)
             );
         }
-
-        const results = (data ?? []) as RatingResult[];
 
         // Преобразуем результаты в формат клиентской страницы.
         const rating = results.map((team) => ({
@@ -99,7 +135,7 @@ export async function GET() {
         let currentPlace = 0;
         let previousScore: number | null = null;
 
-        // Рассчитываем места первого тура.
+        // Пересчитываем места первого тура среди оставшихся команд.
         round1Sorted.forEach((team, index) => {
             if (team.round1CorrectAnswers !== previousScore) {
                 currentPlace = index + 1;
@@ -112,7 +148,7 @@ export async function GET() {
         currentPlace = 0;
         previousScore = null;
 
-        // Рассчитываем места второго тура независимо от первого.
+        // Пересчитываем места второго тура независимо от первого.
         round2Sorted.forEach((team, index) => {
             if (team.round2CorrectAnswers !== previousScore) {
                 currentPlace = index + 1;
@@ -129,7 +165,7 @@ export async function GET() {
             round2Place: round2Places.get(team.teamId) ?? 0,
         }));
 
-        // Таблица по умолчанию остаётся отсортированной по первому туру.
+        // Таблица остаётся отсортированной по первому туру.
         rankedTeams.sort((a, b) => a.place - b.place);
 
         return NextResponse.json({
