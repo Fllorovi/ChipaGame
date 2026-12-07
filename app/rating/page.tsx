@@ -118,12 +118,17 @@ export default function RatingPage() {
         (team) => team.round2CorrectAnswers > 0
     );
 
-    // Пьедесталы появляются только после завершения соответствующего тура.
+    // Первый пьедестал показываем только после первого тура
+    // и только пока второй тур ещё не начался.
     const showRound1Podium =
-        round1State === "ending" && hasRound1Results;
+        round1State === "ending" &&
+        round2State === "waiting" &&
+        hasRound1Results;
 
+    // Второй пьедестал показываем только после завершения второго тура.
     const showRound2Podium =
-        round2State === "ending" && hasRound2Results;
+        round2State === "ending" &&
+        hasRound2Results;
 
     // Второе место слева, первое по центру, третье справа.
     const round1PodiumTeams = [
