@@ -17,8 +17,7 @@ export default function BlitzInvitationGlobal() {
     const [invitation, setInvitation] =
         useState<InvitationData | null>(null);
 
-    const [dismissed, setDismissed] = useState(false);
-
+    // Загружаем состояние приглашения с сервера.
     const loadInvitation = useCallback(async () => {
         try {
             const response = await fetch(
@@ -47,6 +46,7 @@ export default function BlitzInvitationGlobal() {
         }
     }, []);
 
+    // Проверяем приглашение при загрузке и каждые 5 секунд.
     useEffect(() => {
         loadInvitation();
 
@@ -60,19 +60,19 @@ export default function BlitzInvitationGlobal() {
         };
     }, [loadInvitation]);
 
-    // Не показываем модальное окно поверх самой игры.
+    // Не показываем приглашение непосредственно во время блица.
     if (pathname === "/round-blitz") {
         return null;
     }
 
-    if (!invitation?.show || dismissed) {
+    // Пока приглашение не загружено или не одобрено, карточку не показываем.
+    if (!invitation?.show) {
         return null;
     }
 
     return (
         <BlitzInvitationCard
             teamName={invitation.teamName ?? undefined}
-            onClose={() => setDismissed(true)}
             onAccept={() => {
                 router.push("/round-blitz");
             }}
