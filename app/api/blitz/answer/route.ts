@@ -28,7 +28,9 @@ export async function POST(request: Request) {
         (item: unknown) =>
           typeof item === "object" &&
           item !== null &&
-          Number.isInteger((item as { question_id?: unknown }).question_id) &&
+          Number.isInteger(
+            (item as { question_id?: unknown }).question_id
+          ) &&
           (item as { question_id: number }).question_id > 0 &&
           typeof (item as { answer?: unknown }).answer === "string" &&
           (item as { answer: string }).answer.trim().length > 0
@@ -58,6 +60,13 @@ export async function POST(request: Request) {
     if (error) {
       console.error("Blitz DB error:", error);
 
+      if (error.message.includes("BLITZ_NOT_ALLOWED")) {
+        return NextResponse.json(
+          { error: "Ваша команда не допущена к блицу" },
+          { status: 403 }
+        );
+      }
+
       if (error.message.includes("BLITZ_ALREADY_SUBMITTED")) {
         return NextResponse.json(
           { error: "Вы уже отправили ответы на блиц" },
@@ -67,7 +76,10 @@ export async function POST(request: Request) {
 
       if (error.message.includes("BLITZ_SESSION_NOT_FOUND")) {
         return NextResponse.json(
-          { error: "Сессия блица не найдена. Перезагрузите страницу." },
+          {
+            error:
+              "Сессия блица не найдена. Перезагрузите страницу.",
+          },
           { status: 409 }
         );
       }

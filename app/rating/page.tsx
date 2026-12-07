@@ -3,8 +3,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import BlitzInvitationCard from "@/components/BlitzInvitationCard";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
+
+type BlitzInvitationData = {
+    show: boolean;
+    teamName: string | null;
+};
 
 type RatingTeam = {
     teamId: string;
@@ -65,6 +71,9 @@ export default function RatingPage() {
     const [round2State, setRound2State] = useState("");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [blitzInvitation, setBlitzInvitation] =
+        useState<BlitzInvitationData | null>(null);
+    const [invitationDismissed, setInvitationDismissed] = useState(false);
 
     const loadRating = useCallback(async (silent = false) => {
         try {
@@ -85,6 +94,7 @@ export default function RatingPage() {
             setRating(data.rating ?? []);
             setRound1State(data.round1State ?? "");
             setRound2State(data.round2State ?? "");
+            setBlitzInvitation(data.blitzInvitation ?? null);
             setError("");
         } catch {
             setError("Не удалось загрузить рейтинг. Попробуйте ещё раз.");
@@ -527,6 +537,16 @@ export default function RatingPage() {
             </main>
 
             <Footer />
+
+            {blitzInvitation?.show && !invitationDismissed && (
+                <BlitzInvitationCard
+                    teamName={blitzInvitation.teamName ?? undefined}
+                    onClose={() => setInvitationDismissed(true)}
+                    onAccept={() => {
+                        window.location.href = "/round-blitz";
+                    }}
+                />
+            )}
         </>
     );
 }

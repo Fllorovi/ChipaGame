@@ -13,6 +13,9 @@ interface Team {
   id: string;
   name: string;
   created_at: string;
+  access_status: "pending" | "denied" | "approved";
+  is_disqualified: boolean;
+  blitz_approved: boolean;
 }
 
 type RoundState = "waiting" | "starting" | "ending";
@@ -37,6 +40,7 @@ interface TeamModal {
   title: string;
   teams: Team[];
   emptyMessage?: string;
+  editable?: boolean;
 }
 
 export default function AdminPage() {
@@ -50,6 +54,8 @@ export default function AdminPage() {
   const [isLaunchingSecondRound, setIsLaunchingSecondRound] = useState(false);
 
   const [teamModal, setTeamModal] = useState<TeamModal | null>(null);
+  const [updatingTeams, setUpdatingTeams] = useState<string[]>([]);
+  const [blitzError, setBlitzError] = useState("");
 
   const [error, setError] = useState("");
 
@@ -86,7 +92,9 @@ export default function AdminPage() {
       const [teamResult, gameResult] = await Promise.all([
         supabase
           .from("teams")
-          .select("id, name, created_at")
+          .select(
+            "id, name, created_at, access_status, is_disqualified, blitz_approved"
+          )
           .order("created_at", { ascending: true }),
 
         supabase
@@ -104,7 +112,12 @@ export default function AdminPage() {
         console.error("Teams loading error:", teamResult.error);
         setError("Не удалось загрузить список команд.");
       } else {
-        setTeams(teamResult.data ?? []);
+        setTeams(
+          (teamResult.data ?? []).map((team) => ({
+            ...team,
+            blitz_approved: team.blitz_approved === true,
+          })) as Team[]
+        );
       }
 
       if (gameResult.error) {
@@ -158,6 +171,67 @@ export default function AdminPage() {
       window.removeEventListener("keydown", handleEscape);
     };
   }, [teamModal]);
+
+  // Изменение допуска команды к блицу
+  async function handleToggleBlitzTeam(teamId: string, checked: boolean) {
+    if (updatingTeams.includes(teamId)) return;
+
+    setUpdatingTeams((current) => [...current, teamId]);
+    setBlitzError("");
+
+    const supabase = createClient();
+
+    const { data, error: updateError } = await supabase
+      .from("teams")
+      .update({
+        blitz_approved: checked,
+      })
+      .eq("id", teamId)
+      .eq("access_status", "approved")
+      .eq("is_disqualified", false)
+      .select("id")
+      .maybeSingle();
+
+    if (updateError || !data) {
+      console.error("Blitz approval update error:", updateError);
+
+      setBlitzError(
+        updateError
+          ? "Не удалось сохранить допуск команды. Проверьте права доступа и попробуйте ещё раз."
+          : "Команда больше не подходит для участия в блице. Обновите список."
+      );
+
+      setUpdatingTeams((current) =>
+        current.filter((id) => id !== teamId)
+      );
+      return;
+    }
+
+    setTeams((current) =>
+      current.map((team) =>
+        team.id === teamId
+          ? { ...team, blitz_approved: checked }
+          : team
+      )
+    );
+
+    setTeamModal((current) => {
+      if (!current || !current.editable) return current;
+
+      return {
+        ...current,
+        teams: current.teams.map((team) =>
+          team.id === teamId
+            ? { ...team, blitz_approved: checked }
+            : team
+        ),
+      };
+    });
+
+    setUpdatingTeams((current) =>
+      current.filter((id) => id !== teamId)
+    );
+  }
 
   // Запуск первого тура
   async function handleLaunchGame() {
@@ -336,6 +410,17 @@ export default function AdminPage() {
         : gameState.round2_state !== "waiting"
           ? "Второй тур уже запущен или завершён."
           : "После запуска участники перейдут на страницу вступительного видео.";
+
+  // Команды, прошедшие во второй тур и не дисквалифицированные
+  const blitzEligibleTeams = teams.filter(
+    (team) =>
+      team.access_status === "approved" &&
+      team.is_disqualified === false
+  );
+
+  const blitzApprovedCount = blitzEligibleTeams.filter(
+    (team) => team.blitz_approved
+  ).length;
 
   const navLinkClass =
     "inline-flex items-center justify-center rounded-xl border px-4 py-2.5 text-sm font-bold transition-all duration-200";
@@ -698,29 +783,33 @@ export default function AdminPage() {
                   </div>
 
                   <p className="mt-2 text-sm text-white/50">
-                    Список участников блица будет определён после подведения итогов второго тура.
+                    Состав участников блица определяется администратором из команд, прошедших во второй тур.
                   </p>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    setBlitzError("");
+
                     setTeamModal({
                       title: "Команды блица",
-                      teams: [],
-                      emptyMessage:
-                        "Состав команд для блица появится после завершения второго тура.",
-                    })
-                  }
+                      teams: blitzEligibleTeams,
+                      emptyMessage: gameState?.round2_selection_completed
+                        ? "Нет команд, допущенных во второй тур."
+                        : "Список команд станет доступен после завершения отбора во второй тур.",
+                      editable: true,
+                    });
+                  }}
                   className="group flex w-full items-center justify-between rounded-2xl border border-[#55A4FE]/20 bg-[#10264B]/75 px-5 py-5 text-left transition-all hover:border-[#55A4FE]/50 hover:bg-[#15345F]"
                 >
                   <div>
                     <p className="font-bold text-white">
-                      Показать список команд
+                      Настроить список команд
                     </p>
 
                     <p className="mt-1 text-sm text-white/45">
-                      Состав участников блица
+                      Допущено к блицу: {blitzApprovedCount} из {blitzEligibleTeams.length}
                     </p>
                   </div>
 
@@ -739,7 +828,7 @@ export default function AdminPage() {
                   </Link>
 
                   <p className="mt-3 text-center text-xs text-white/35">
-                    Состав команд пока отображается как заглушка.
+                    Только отмеченные команды получат доступ к блицу.
                   </p>
                 </div>
               </div>
@@ -792,6 +881,34 @@ export default function AdminPage() {
             </div>
 
             <div className="max-h-[70vh] overflow-y-auto p-5 sm:p-7">
+              {teamModal.editable && (
+                <div className="mb-5 rounded-xl border border-[#55A4FE]/15 bg-[#0B1D3A]/70 p-4">
+                  <p className="font-bold text-white">
+                    Допуск к блицу
+                  </p>
+
+                  <p className="mt-1 text-sm text-white/45">
+                    Отметь команды, которым разрешено участвовать в блице. Изменения сохраняются автоматически.
+                  </p>
+
+                  <div className="mt-3 flex items-center justify-between">
+                    <span className="text-sm text-white/55">
+                      Выбрано команд
+                    </span>
+
+                    <span className="text-lg font-black text-[#55A4FE]">
+                      {teamModal.teams.filter((team) => team.blitz_approved).length}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {blitzError && teamModal.editable && (
+                <div className="mb-4 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-400">
+                  {blitzError}
+                </div>
+              )}
+
               {teamModal.teams.length > 0 ? (
                 <div className="space-y-2">
                   {teamModal.teams.map((team, index) => (
@@ -803,9 +920,31 @@ export default function AdminPage() {
                         {String(index + 1).padStart(2, "0")}
                       </span>
 
-                      <span className="font-semibold text-white">
+                      <span className="min-w-0 flex-1 font-semibold text-white">
                         {team.name}
                       </span>
+
+                      {teamModal.editable ? (
+                        <label className="flex shrink-0 cursor-pointer items-center gap-3">
+                          <span className="hidden text-xs font-semibold text-white/45 sm:inline">
+                            {team.blitz_approved ? "Допущена" : "Не допущена"}
+                          </span>
+
+                          <input
+                            type="checkbox"
+                            checked={team.blitz_approved}
+                            disabled={updatingTeams.includes(team.id)}
+                            onChange={(event) =>
+                              handleToggleBlitzTeam(
+                                team.id,
+                                event.target.checked
+                              )
+                            }
+                            className="h-5 w-5 cursor-pointer accent-[#087CE8] disabled:cursor-wait disabled:opacity-50"
+                            aria-label={`Допуск команды ${team.name} к блицу`}
+                          />
+                        </label>
+                      ) : null}
                     </div>
                   ))}
                 </div>
