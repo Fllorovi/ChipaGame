@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -29,6 +30,7 @@ interface GameState {
   round1_state: RoundState;
   round2_state: RoundState;
   launch_at: string | null;
+  round2_selection_completed: boolean;
 }
 
 interface TeamModal {
@@ -45,6 +47,7 @@ export default function AdminPage() {
 
   const [isChecking, setIsChecking] = useState(true);
   const [isLaunching, setIsLaunching] = useState(false);
+  const [isLaunchingSecondRound, setIsLaunchingSecondRound] = useState(false);
 
   const [teamModal, setTeamModal] = useState<TeamModal | null>(null);
 
@@ -88,7 +91,9 @@ export default function AdminPage() {
 
         supabase
           .from("game_state")
-          .select("id, status, round1_state, round2_state, launch_at")
+          .select(
+            "id, status, round1_state, round2_state, launch_at, round2_selection_completed"
+          )
           .eq("id", 1)
           .single(),
       ]);
@@ -154,6 +159,7 @@ export default function AdminPage() {
     };
   }, [teamModal]);
 
+  // Запуск первого тура
   async function handleLaunchGame() {
     if (isLaunching || gameState?.status !== "waiting") return;
 
@@ -173,7 +179,9 @@ export default function AdminPage() {
       })
       .eq("id", 1)
       .eq("round1_state", "waiting")
-      .select("id, status, round1_state, round2_state, launch_at")
+      .select(
+        "id, status, round1_state, round2_state, launch_at, round2_selection_completed"
+      )
       .maybeSingle();
 
     if (launchError) {
@@ -191,6 +199,57 @@ export default function AdminPage() {
 
     setGameState(data as GameState);
     setIsLaunching(false);
+  }
+
+  // Запуск второго тура после завершения отбора команд
+  async function handleLaunchSecondRound() {
+    if (
+      isLaunchingSecondRound ||
+      gameState?.round1_state !== "ending" ||
+      gameState?.round2_selection_completed !== true ||
+      gameState?.round2_state !== "waiting"
+    ) {
+      return;
+    }
+
+    setIsLaunchingSecondRound(true);
+    setError("");
+
+    const supabase = createClient();
+    const launchAt = new Date(Date.now() + 3000).toISOString();
+
+    const { data, error: launchError } = await supabase
+      .from("game_state")
+      .update({
+        round2_state: "starting",
+        launch_at: launchAt,
+      })
+      .eq("id", 1)
+      .eq("round1_state", "ending")
+      .eq("round2_state", "waiting")
+      .eq("round2_selection_completed", true)
+      .select(
+        "id, status, round1_state, round2_state, launch_at, round2_selection_completed"
+      )
+      .maybeSingle();
+
+    if (launchError) {
+      console.error("Second round launch error:", launchError);
+      setError("Не удалось запустить второй тур. Проверьте права доступа к game_state.");
+      setIsLaunchingSecondRound(false);
+      return;
+    }
+
+    if (!data) {
+      setError(
+        "Не удалось запустить второй тур: проверьте состояние первого тура, результат отбора и состояние второго тура."
+      );
+      setIsLaunchingSecondRound(false);
+      return;
+    }
+
+    setGameState(data as GameState);
+    setIsLaunchingSecondRound(false);
   }
 
   if (isChecking) {
@@ -261,6 +320,22 @@ export default function AdminPage() {
   const currentRound2Status = gameState
     ? round2StatusInfo[gameState.round2_state]
     : round2StatusInfo.waiting;
+
+  const canLaunchSecondRound =
+    gameState?.round1_state === "ending" &&
+    gameState?.round2_selection_completed === true &&
+    gameState?.round2_state === "waiting";
+
+  // Объяснение, почему запуск второго тура пока недоступен
+  const secondRoundLaunchDescription = !gameState
+    ? "Состояние игры ещё не загружено."
+    : gameState.round1_state !== "ending"
+      ? "Сначала необходимо завершить первый тур."
+      : !gameState.round2_selection_completed
+        ? "Сначала необходимо провести отбор команд."
+        : gameState.round2_state !== "waiting"
+          ? "Второй тур уже запущен или завершён."
+          : "После запуска участники перейдут на страницу вступительного видео.";
 
   const navLinkClass =
     "inline-flex items-center justify-center rounded-xl border px-4 py-2.5 text-sm font-bold transition-all duration-200";
@@ -533,18 +608,35 @@ export default function AdminPage() {
                   )}
                 </div>
 
+                {error && (
+                  <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-400">
+                    {error}
+                  </div>
+                )}
+
                 <div className="mt-auto border-t border-white/10 pt-5">
                   <button
                     type="button"
-                    onClick={() => router.push("/round2-promo")}
-                    disabled
-                    className="h-14 w-full cursor-not-allowed rounded-xl bg-[#0084FF]/40 px-5 text-sm font-extrabold tracking-wide text-white/50"
+                    onClick={handleLaunchSecondRound}
+                    disabled={
+                      isLaunchingSecondRound ||
+                      !canLaunchSecondRound ||
+                      !gameState
+                    }
+                    className="h-14 w-full rounded-xl bg-[#0084FF] px-5 text-sm font-extrabold tracking-wide text-white shadow-md shadow-blue-950/30 transition-all hover:bg-[#0877DF] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
                   >
-                    ЗАПУСТИТЬ ВТОРОЙ ТУР
+                    {isLaunchingSecondRound
+                      ? "Запуск..."
+                      : canLaunchSecondRound
+                        ? "ЗАПУСТИТЬ ВТОРОЙ ТУР"
+                        : gameState?.round2_state === "starting" ||
+                            gameState?.round2_state === "ending"
+                          ? "ВТОРОЙ ТУР УЖЕ ЗАПУЩЕН"
+                          : "ЗАПУСК НЕДОСТУПЕН"}
                   </button>
 
                   <p className="mt-3 text-center text-xs text-white/35">
-                    Запуск второго тура будет настроен отдельно.
+                    {secondRoundLaunchDescription}
                   </p>
                 </div>
               </div>

@@ -10,6 +10,7 @@ import QualificationModal from "@/components/lobby/QualificationModal";
 import { createClient } from "@/lib/supabase/client";
 
 type AccessStatus = "pending" | "approved" | "denied";
+type RoundState = "waiting" | "starting" | "ending";
 
 interface Team {
   id: string;
@@ -19,7 +20,8 @@ interface Team {
 
 interface GameState {
   id: number;
-  round1_state: "waiting" | "starting" | "ending";
+  round1_state: RoundState;
+  round2_state: RoundState;
   launch_at: string | null;
   skip_promo: boolean;
 }
@@ -39,9 +41,8 @@ export default function LobbyPage() {
     string | null
   >(null);
 
-  const [round1State, setRound1State] = useState<
-    "waiting" | "starting" | "ending"
-  >("waiting");
+  const [round1State, setRound1State] = useState<RoundState>("waiting");
+  const [round2State, setRound2State] = useState<RoundState>("waiting");
 
   const [skipPromo, setSkipPromo] = useState(false);
   const [launchAt, setLaunchAt] = useState<string | null>(null);
@@ -187,7 +188,9 @@ export default function LobbyPage() {
     async function loadGameState() {
       const { data, error } = await supabase
         .from("game_state")
-        .select("id, round1_state, launch_at, skip_promo")
+        .select(
+          "id, round1_state, round2_state, launch_at, skip_promo"
+        )
         .eq("id", 1)
         .single();
 
@@ -199,6 +202,7 @@ export default function LobbyPage() {
       }
 
       setRound1State(data.round1_state);
+      setRound2State(data.round2_state);
       setLaunchAt(data.launch_at);
       setSkipPromo(data.skip_promo);
     }
@@ -233,6 +237,7 @@ export default function LobbyPage() {
           const newState = payload.new as GameState;
 
           setRound1State(newState.round1_state);
+          setRound2State(newState.round2_state);
           setLaunchAt(newState.launch_at);
           setSkipPromo(newState.skip_promo);
         }
@@ -249,9 +254,13 @@ export default function LobbyPage() {
     };
   }, []);
 
-  // Синхронизированный отсчёт и переход на страницу промо
+  // Синхронизированный отсчёт и переход к нужному туру
   useEffect(() => {
-    if (round1State !== "starting" || !launchAt) {
+    // Второй тур имеет приоритет, если его запуск уже начался
+    const isRound2Starting = round2State === "starting";
+    const isRound1Starting = round1State === "starting";
+
+    if ((!isRound1Starting && !isRound2Starting) || !launchAt) {
       setCountdown(null);
       return;
     }
@@ -278,7 +287,11 @@ export default function LobbyPage() {
 
         if (redirectTimeout === null) {
           redirectTimeout = setTimeout(() => {
-            router.replace(skipPromo ? "/round1" : "/promo");
+            if (isRound2Starting) {
+              router.replace("/round2-promo");
+            } else {
+              router.replace(skipPromo ? "/round1" : "/promo");
+            }
           }, 700);
         }
       }
@@ -295,7 +308,7 @@ export default function LobbyPage() {
         clearTimeout(redirectTimeout);
       }
     };
-  }, [round1State, launchAt, skipPromo, router]);
+  }, [round1State, round2State, launchAt, skipPromo, router]);
 
   // Закрытие поздравительного окна
   function closeQualificationModal() {
@@ -309,6 +322,10 @@ export default function LobbyPage() {
 
     setIsQualificationModalOpen(false);
   }
+
+  const isRound2Starting = round2State === "starting";
+  const isRound1Starting = round1State === "starting";
+  const isGameStarting = isRound1Starting || isRound2Starting;
 
   // Пока проверяем аккаунт, не показываем лобби
   if (!isAccessChecked) {
@@ -402,20 +419,22 @@ export default function LobbyPage() {
               </div>
 
               <span className="mb-4 rounded-full border border-[#55A4FE]/25 bg-[#55A4FE]/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-[#ABD2FB]">
-                {round1State === "starting"
-                  ? "Игра запускается"
+                {isGameStarting
+                  ? isRound2Starting
+                    ? "Запускается второй тур"
+                    : "Игра запускается"
                   : "Ожидание участников"}
               </span>
 
               <h2 className="text-2xl font-black sm:text-3xl">
-                {round1State === "starting"
-                  ? "Приготовьтесь!"
-                  : "Скоро всё начнётся"}
+                {isGameStarting ? "Приготовьтесь!" : "Скоро всё начнётся"}
               </h2>
 
               <p className="mt-3 max-w-lg text-sm leading-relaxed text-white/50 sm:text-base">
-                {round1State === "starting"
-                  ? "Организаторы начали игру. Совсем скоро вы перейдёте к следующему этапу."
+                {isGameStarting
+                  ? isRound2Starting
+                    ? "Организаторы начали второй тур. Совсем скоро вы перейдёте к его началу."
+                    : "Организаторы начали игру. Совсем скоро вы перейдёте к следующему этапу."
                   : "Дождитесь, пока организаторы соберут все команды и объявят начало игры. Не закрывайте страницу."}
               </p>
 
@@ -434,7 +453,7 @@ export default function LobbyPage() {
 
                 <div>
                   <div className="flex items-center justify-center gap-2">
-                    {round1State === "starting" ? (
+                    {isGameStarting ? (
                       <span className="text-sm font-bold text-[#FFE15A]">
                         Запускается
                         {countdown !== null ? `: ${countdown}` : "..."}

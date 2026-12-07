@@ -16,6 +16,13 @@ export default function AccessStatusGuard() {
     let checking = false;
     let teamId: string | null = null;
 
+    // Страницы, доступные командам, прошедшим отбор
+    const allowedApprovedPaths = [
+      "/lobby",
+      "/round2-promo",
+      "/round2",
+    ];
+
     async function checkAccessStatus() {
       if (!active || checking) return;
 
@@ -29,6 +36,21 @@ export default function AccessStatusGuard() {
 
         if (authError || !user || !active) return;
 
+        // Сначала проверяем роль пользователя
+        const { data: profile, error: profileError } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        if (!active || profileError) return;
+
+        // Администраторы не ограничиваются статусом допуска команды
+        if (profile?.role === "admin") {
+          return;
+        }
+
+        // Проверяем статус допуска обычной команды
         const { data: team, error: teamError } = await supabase
           .from("teams")
           .select("id, access_status")
@@ -39,6 +61,7 @@ export default function AccessStatusGuard() {
 
         teamId = team.id;
 
+        // Команды, не прошедшие отбор, отправляются на отдельную страницу
         if (team.access_status === "denied") {
           if (pathname !== "/access-denied") {
             router.replace("/access-denied");
@@ -47,8 +70,13 @@ export default function AccessStatusGuard() {
           return;
         }
 
+        // Допущенные команды могут находиться в лобби и проходить второй тур
         if (team.access_status === "approved") {
-          if (pathname !== "/lobby") {
+          const isAllowedPath = allowedApprovedPaths.some(
+            (path) => pathname === path
+          );
+
+          if (!isAllowedPath) {
             router.replace("/lobby");
           }
 
@@ -69,6 +97,7 @@ export default function AccessStatusGuard() {
       void checkAccessStatus();
     });
 
+    // Отслеживаем изменения статуса допуска команды
     const channel = supabase
       .channel("access-status-check")
       .on(
