@@ -16,6 +16,9 @@ interface Team {
   id: string;
   name: string;
   created_at: string;
+  access_status: AccessStatus;
+  is_disqualified: boolean;
+  blitz_approved: boolean;
 }
 
 interface GameState {
@@ -37,26 +40,26 @@ export default function LobbyPage() {
 
   const [isQualificationModalOpen, setIsQualificationModalOpen] =
     useState(false);
-  const [qualificationModalKey, setQualificationModalKey] = useState<
-    string | null
-  >(null);
+  const [qualificationModalKey, setQualificationModalKey] =
+    useState<string | null>(null);
 
-  const [round1State, setRound1State] = useState<RoundState>("waiting");
-  const [round2State, setRound2State] = useState<RoundState>("waiting");
+  const [round1State, setRound1State] =
+    useState<RoundState>("waiting");
+  const [round2State, setRound2State] =
+    useState<RoundState>("waiting");
 
   const [skipPromo, setSkipPromo] = useState(false);
   const [launchAt, setLaunchAt] = useState<string | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [isFading, setIsFading] = useState(false);
 
-  // Проверка и отслеживание статуса допуска текущей команды
+  // Проверка допуска текущей команды
   useEffect(() => {
     const supabase = createClient();
 
     let active = true;
     let channel: ReturnType<typeof supabase.channel> | null = null;
 
-    // Применяем полученный статус допуска
     function applyAccessStatus(status: AccessStatus, teamId: string) {
       if (!active) return;
 
@@ -65,7 +68,8 @@ export default function LobbyPage() {
 
       if (status === "approved") {
         try {
-          const noticeWasShown = localStorage.getItem(storageKey) === "shown";
+          const noticeWasShown =
+            localStorage.getItem(storageKey) === "shown";
 
           setIsQualificationModalOpen(!noticeWasShown);
         } catch (error) {
@@ -96,7 +100,6 @@ export default function LobbyPage() {
         return;
       }
 
-      // Получаем статус команды напрямую по ID авторизованного пользователя
       const { data: team, error: teamError } = await supabase
         .from("teams")
         .select("id, access_status")
@@ -112,14 +115,12 @@ export default function LobbyPage() {
       }
 
       if (!team) {
-        // У пользователя нет записи команды, например, если это администратор
         setIsAccessChecked(true);
         return;
       }
 
       applyAccessStatus(team.access_status as AccessStatus, team.id);
 
-      // Отслеживаем изменение статуса допуска этой команды
       channel = supabase
         .channel(`lobby-access-status-${team.id}`)
         .on(
@@ -136,14 +137,13 @@ export default function LobbyPage() {
               access_status: AccessStatus;
             };
 
-            applyAccessStatus(updatedTeam.access_status, updatedTeam.id);
+            applyAccessStatus(
+              updatedTeam.access_status,
+              updatedTeam.id
+            );
           }
         )
-        .subscribe((status) => {
-          if (status === "CHANNEL_ERROR") {
-            console.error("Lobby access status Realtime connection error");
-          }
-        });
+        .subscribe();
 
       setIsAccessChecked(true);
     }
@@ -168,7 +168,9 @@ export default function LobbyPage() {
     async function loadTeams() {
       const { data, error } = await supabase
         .from("teams")
-        .select("id, name, created_at")
+        .select(
+          "id, name, created_at, access_status, is_disqualified, blitz_approved"
+        )
         .order("created_at", { ascending: true });
 
       if (!active) return;
@@ -180,7 +182,14 @@ export default function LobbyPage() {
         return;
       }
 
-      setTeams(data ?? []);
+      setTeams(
+        (data ?? []).map((team) => ({
+          ...team,
+          is_disqualified: team.is_disqualified === true,
+          blitz_approved: team.blitz_approved === true,
+        })) as Team[]
+      );
+
       setError(null);
       setIsLoading(false);
     }
@@ -254,9 +263,8 @@ export default function LobbyPage() {
     };
   }, []);
 
-  // Синхронизированный отсчёт и переход к нужному туру
+  // Синхронизированный отсчёт и переход к туру
   useEffect(() => {
-    // Второй тур имеет приоритет, если его запуск уже начался
     const isRound2Starting = round2State === "starting";
     const isRound1Starting = round1State === "starting";
 
@@ -310,7 +318,6 @@ export default function LobbyPage() {
     };
   }, [round1State, round2State, launchAt, skipPromo, router]);
 
-  // Закрытие поздравительного окна
   function closeQualificationModal() {
     if (qualificationModalKey) {
       try {
@@ -327,19 +334,70 @@ export default function LobbyPage() {
   const isRound1Starting = round1State === "starting";
   const isGameStarting = isRound1Starting || isRound2Starting;
 
-  // Пока проверяем аккаунт, не показываем лобби
+  // Статистика команд
+  const disqualifiedTeams = teams.filter(
+    (team) => team.is_disqualified
+  );
+
+  const eligibleTeams = teams.filter(
+    (team) => !team.is_disqualified
+  );
+
+  const secondRoundTeams = eligibleTeams.filter(
+    (team) => team.access_status === "approved"
+  );
+
+  const blitzTeams = secondRoundTeams.filter(
+    (team) => team.blitz_approved
+  );
+
+  const deniedTeams = eligibleTeams.filter(
+    (team) => team.access_status === "denied"
+  );
+
+  const pendingTeams = eligibleTeams.filter(
+    (team) => team.access_status === "pending"
+  );
+
+  // Определяем текущий этап
+  const isBlitzStage = round2State === "ending";
+
+  const isSecondRoundStage =
+    !isBlitzStage &&
+    (round1State === "ending" || round2State === "starting");
+
+  // Команды, которые готовятся к текущему этапу
+  const teamsPreparing = isBlitzStage
+    ? blitzTeams
+    : isSecondRoundStage
+      ? secondRoundTeams
+      : teams;
+
+  const stageTitle = isBlitzStage
+    ? "Команд готовится к блицу"
+    : isSecondRoundStage
+      ? "Команд готовится ко второму туру"
+      : "Команд готовится к первому раунду";
+
+  const teamListTitle = isBlitzStage
+    ? "Команды, допущенные к блицу"
+    : isSecondRoundStage
+      ? "Команды, допущенные ко второму туру"
+      : "Все команды";
+
+  // Закрытие страницы до проверки аккаунта
   if (!isAccessChecked) {
     return (
       <>
         <Header />
-
         <main className="flex min-h-[calc(100svh-76px)] items-center justify-center bg-[#030822] px-5 text-white">
           <div className="text-center">
             <div className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-2 border-[#55A4FE]/20 border-t-[#55A4FE]" />
-            <p className="text-sm text-white/60">Загружаем страницу...</p>
+            <p className="text-sm text-white/60">
+              Загружаем страницу...
+            </p>
           </div>
         </main>
-
         <Footer />
       </>
     );
@@ -350,7 +408,6 @@ export default function LobbyPage() {
       <Header />
 
       <main className="relative min-h-[calc(100svh-76px)] overflow-hidden bg-[#030822] px-5 py-10 text-white sm:px-8">
-        {/* Фоновые свечения */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 overflow-hidden"
@@ -375,11 +432,9 @@ export default function LobbyPage() {
         </div>
 
         <div className="relative z-10 mx-auto max-w-7xl">
-          {/* Заголовок страницы */}
           <div className="mb-10">
             <div className="mb-3 flex items-center gap-3">
               <span className="h-px w-10 bg-[#55A4FE]" />
-
               <span className="text-xs font-bold uppercase tracking-[0.3em] text-[#55A4FE]">
                 ChipaGame / Lobby
               </span>
@@ -390,19 +445,14 @@ export default function LobbyPage() {
             </h1>
 
             <p className="mt-2 text-sm text-white/45 sm:text-base">
-              Все команды собираются здесь перед началом игры.
+              Информация о командах, готовящихся к текущему этапу игры.
             </p>
           </div>
 
-          {/* Центральный блок ожидания */}
+          {/* Состояние игры */}
           <section className="relative mb-8 overflow-hidden rounded-[28px] border border-[#55A4FE]/20 bg-gradient-to-br from-[#0B1B4D]/90 to-[#06102F]/90 p-7 shadow-[0_15px_60px_rgba(0,0,0,0.25)] backdrop-blur-xl sm:p-10">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-20 -top-32 h-80 w-80 rounded-full bg-[#0084FF]/10 blur-[80px]"
-            />
-
             <div className="relative z-10 flex flex-col items-center text-center">
-              <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-3xl border border-[#55A4FE]/25 bg-[#55A4FE]/10 shadow-[0_0_40px_rgba(85,164,254,0.12)]">
+              <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-3xl border border-[#55A4FE]/25 bg-[#55A4FE]/10">
                 <svg
                   width="38"
                   height="38"
@@ -427,7 +477,9 @@ export default function LobbyPage() {
               </span>
 
               <h2 className="text-2xl font-black sm:text-3xl">
-                {isGameStarting ? "Приготовьтесь!" : "Скоро всё начнётся"}
+                {isGameStarting
+                  ? "Приготовьтесь!"
+                  : "Скоро всё начнётся"}
               </h2>
 
               <p className="mt-3 max-w-lg text-sm leading-relaxed text-white/50 sm:text-base">
@@ -435,114 +487,90 @@ export default function LobbyPage() {
                   ? isRound2Starting
                     ? "Организаторы начали второй тур. Совсем скоро вы перейдёте к его началу."
                     : "Организаторы начали игру. Совсем скоро вы перейдёте к следующему этапу."
-                  : "Дождитесь, пока организаторы соберут все команды и объявят начало игры. Не закрывайте страницу."}
+                  : "Следите за подготовкой команд и дождитесь объявления начала игры."}
               </p>
 
               <div className="mt-8 flex flex-wrap items-center justify-center gap-8">
                 <div>
-                  <div className="text-3xl font-black text-white">
-                    {isLoading ? "—" : teams.length}
+                  <div className="text-4xl font-black text-[#39E875] sm:text-5xl">
+                    {isLoading ? "—" : teamsPreparing.length}
                   </div>
-
-                  <div className="mt-1 text-xs font-medium text-white/40">
-                    Команд в лобби
+                  <div className="mt-2 text-sm font-semibold text-white/60">
+                    {stageTitle}
                   </div>
                 </div>
 
                 <div className="h-10 w-px bg-white/10" />
 
                 <div>
-                  <div className="flex items-center justify-center gap-2">
-                    {isGameStarting ? (
-                      <span className="text-sm font-bold text-[#FFE15A]">
-                        Запускается
-                        {countdown !== null ? `: ${countdown}` : "..."}
-                      </span>
-                    ) : (
-                      <>
-                        <span className="h-2 w-2 animate-pulse rounded-full bg-[#39E875] shadow-[0_0_10px_#39E875]" />
-
-                        <span className="text-sm font-bold text-[#39E875]">
-                          Ожидание
-                        </span>
-                      </>
-                    )}
+                  {isGameStarting ? (
+                    <span className="text-sm font-bold text-[#FFE15A]">
+                      Запуск: {countdown !== null ? countdown : "..."}
+                    </span>
+                  ) : (
+                    <span className="text-sm font-bold text-[#39E875]">
+                      Ожидание
+                    </span>
+                  )}
+                  <div className="mt-1 text-xs font-medium text-white/40">
+                    Состояние
                   </div>
                 </div>
               </div>
             </div>
           </section>
 
-          {/* Список команд */}
-          <section className="overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.04] shadow-2xl shadow-black/10 backdrop-blur-xl">
-            <div className="flex flex-col justify-between gap-3 border-b border-white/10 px-6 py-6 sm:flex-row sm:items-center sm:px-8">
-              <div>
-                <h2 className="text-xl font-bold">Участники лобби</h2>
+          {/* Список команд текущего этапа */}
+          <section className="mb-7 overflow-hidden rounded-2xl border border-[#55A4FE]/20 bg-white/[0.035]">
+            <div className="border-b border-white/10 px-5 py-5 sm:px-7">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-black text-white">
+                    {teamListTitle}
+                  </h2>
+                  <p className="mt-1 text-sm text-white/40">
+                    Команды, участвующие в подготовке к текущему этапу.
+                  </p>
+                </div>
 
-                <p className="mt-1 text-sm text-white/40">
-                  Команды, зарегистрированные для участия
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 text-xs font-semibold text-white/40">
-                <span className="h-2 w-2 rounded-full bg-[#39E875] shadow-[0_0_8px_#39E875]" />
-                Список команд
+                <span className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-1.5 text-sm font-bold text-white">
+                  {isLoading ? "—" : teamsPreparing.length}
+                </span>
               </div>
             </div>
 
-            <div className="divide-y divide-white/[0.06]">
-              {isLoading ? (
-                <div className="px-6 py-12 text-center text-sm text-white/40 sm:px-8">
-                  Загружаем список команд...
-                </div>
-              ) : error ? (
-                <div className="px-6 py-12 text-center text-sm text-red-400 sm:px-8">
-                  {error}
-                </div>
-              ) : teams.length === 0 ? (
-                <div className="px-6 py-12 text-center text-sm text-white/40 sm:px-8">
-                  Пока нет зарегистрированных команд.
-                </div>
-              ) : (
-                teams.map((team, index) => (
+            {isLoading ? (
+              <p className="px-5 py-7 text-center text-sm text-white/45">
+                Загружаем команды...
+              </p>
+            ) : error ? (
+              <p className="px-5 py-7 text-center text-sm text-red-400">
+                {error}
+              </p>
+            ) : teamsPreparing.length === 0 ? (
+              <p className="px-5 py-7 text-center text-sm text-white/40">
+                Пока нет команд для этого этапа.
+              </p>
+            ) : (
+              <div className="divide-y divide-white/[0.06]">
+                {teamsPreparing.map((team, index) => (
                   <div
                     key={team.id}
-                    className="flex items-center justify-between gap-4 px-6 py-5 transition-colors hover:bg-white/[0.03] sm:px-8"
+                    className="flex items-center gap-3 px-5 py-4 sm:px-7"
                   >
-                    <div className="flex min-w-0 items-center gap-4">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#55A4FE]/15 bg-[#55A4FE]/10 text-sm font-black text-[#55A4FE]">
-                        {String(index + 1).padStart(2, "0")}
-                      </div>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-xs font-bold text-white/50">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
 
-                      <div className="min-w-0">
-                        <h3 className="truncate text-sm font-bold text-white sm:text-base">
-                          {team.name}
-                        </h3>
-
-                        <p className="mt-1 text-xs text-white/35">
-                          Участник игры
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-2 rounded-full border border-[#39E875]/15 bg-[#39E875]/[0.06] px-3 py-1.5">
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#39E875] shadow-[0_0_7px_#39E875]" />
-
-                      <span className="text-xs font-semibold text-[#39E875]">
-                        В лобби
-                      </span>
-                    </div>
+                    <span className="break-words text-sm font-bold text-white">
+                      {team.name}
+                    </span>
                   </div>
-                ))
-              )}
-            </div>
-
-            <div className="border-t border-white/10 px-6 py-4 text-center sm:px-8">
-              <p className="text-xs text-white/30">
-                Список будет обновляться автоматически
-              </p>
-            </div>
+                ))}
+              </div>
+            )}
           </section>
+          
         </div>
       </main>
 
@@ -552,7 +580,6 @@ export default function LobbyPage() {
         <QualificationModal onClose={closeQualificationModal} />
       )}
 
-      {/* Затемнение перед переходом */}
       <div
         className={`pointer-events-none fixed inset-0 z-[100] bg-black transition-opacity duration-700 ${
           isFading ? "opacity-100" : "opacity-0"
