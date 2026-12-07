@@ -18,6 +18,30 @@ export async function POST(request: Request) {
       );
     }
 
+    // Проверяем индивидуальное завершение второго тура
+    const { data: team, error: teamError } = await supabase
+      .from("teams")
+      .select("round2_finished_at")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (teamError || !team) {
+      console.error("Round two team error:", teamError);
+
+      return NextResponse.json(
+        { error: "Failed to load team" },
+        { status: 500 }
+      );
+    }
+
+    // Запрещаем отправлять ответы после досрочного завершения
+    if (team.round2_finished_at !== null) {
+      return NextResponse.json(
+        { error: "ROUND2_FINISHED" },
+        { status: 410 }
+      );
+    }
+
     const body = await request.json();
 
     const zoneId = Number(body.zoneId);
