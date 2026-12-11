@@ -49,6 +49,18 @@ type TaskAnswer = {
 
 type RoundNumber = 1 | 2;
 
+type DurationValue = {
+  hours: string;
+  minutes: string;
+  seconds: string;
+};
+
+type StageDurations = {
+  round1: DurationValue;
+  round2: DurationValue;
+  blitz: DurationValue;
+};
+
 const adminNavItems = [
   { href: "/admin", label: "Управление игрой" },
   { href: "/admin/teams", label: "Управление командами" },
@@ -58,6 +70,43 @@ const adminNavItems = [
 
 const makeId = () =>
   `q_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+function secondsToDuration(seconds: number): DurationValue {
+  const total = Math.max(0, Math.floor(Number(seconds) || 0));
+
+  return {
+    hours: String(Math.floor(total / 3600)),
+    minutes: String(Math.floor((total % 3600) / 60)),
+    seconds: String(total % 60),
+  };
+}
+
+function durationToSeconds(value: DurationValue): number | null {
+  const hours = Number(value.hours || 0);
+  const minutes = Number(value.minutes || 0);
+  const seconds = Number(value.seconds || 0);
+
+  if (
+    !Number.isSafeInteger(hours) ||
+    !Number.isSafeInteger(minutes) ||
+    !Number.isSafeInteger(seconds) ||
+    hours < 0 ||
+    minutes < 0 ||
+    seconds < 0 ||
+    minutes > 59 ||
+    seconds > 59
+  ) {
+    return null;
+  }
+
+  const total = hours * 3600 + minutes * 60 + seconds;
+
+  if (!Number.isSafeInteger(total) || total <= 0) {
+    return null;
+  }
+
+  return total;
+}
 
 function normalizeQuestions(value: unknown): Question[] {
   if (!Array.isArray(value)) return [];
@@ -139,6 +188,7 @@ export default function StagesPage() {
 
   const [round, setRound] = useState<RoundNumber>(1);
   const [isBlitz, setIsBlitz] = useState(false);
+  const [isTimeSettings, setIsTimeSettings] = useState(false);
 
   const [round1Tasks, setRound1Tasks] = useState<Round1Task[]>([]);
   const [round2Tasks, setRound2Tasks] = useState<Round2Task[]>([]);
@@ -155,6 +205,18 @@ export default function StagesPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+
+  // Настройки продолжительности этапов.
+  const [durations, setDurations] = useState<StageDurations>({
+    round1: { hours: "0", minutes: "10", seconds: "0" },
+    round2: { hours: "0", minutes: "10", seconds: "0" },
+    blitz: { hours: "0", minutes: "5", seconds: "0" },
+  });
+
+  const [durationLoading, setDurationLoading] = useState(true);
+  const [durationSaving, setDurationSaving] = useState(false);
+  const [durationError, setDurationError] = useState("");
+  const [durationMessage, setDurationMessage] = useState("");
 
   // Общее состояние предпросмотра для всех режимов.
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -193,6 +255,7 @@ export default function StagesPage() {
         round1AnswerResult,
         round2TaskResult,
         round2AnswerResult,
+        gameStateResult,
       ] = await Promise.all([
         supabase
           .from("round1_tasks")
@@ -213,9 +276,37 @@ export default function StagesPage() {
         supabase
           .from("round2_task_answers")
           .select("zone_id, input_id, correct_answer"),
+
+        supabase
+          .from("game_state")
+          .select(
+            "round1_duration_seconds, round2_duration_seconds, blitz_duration_seconds"
+          )
+          .eq("id", 1)
+          .single(),
       ]);
 
       if (!active) return;
+
+      // Загружаем продолжительность этапов.
+      if (gameStateResult.error) {
+        setDurationError("Не удалось загрузить настройки времени.");
+        console.error("Duration loading error:", gameStateResult.error);
+      } else if (gameStateResult.data) {
+        setDurations({
+          round1: secondsToDuration(
+            gameStateResult.data.round1_duration_seconds
+          ),
+          round2: secondsToDuration(
+            gameStateResult.data.round2_duration_seconds
+          ),
+          blitz: secondsToDuration(
+            gameStateResult.data.blitz_duration_seconds
+          ),
+        });
+      }
+
+      setDurationLoading(false);
 
       if (round1TaskResult.error) {
         setError("Не удалось загрузить задания первого тура.");
@@ -310,6 +401,7 @@ export default function StagesPage() {
   function switchRound(nextRound: RoundNumber) {
     setRound(nextRound);
     setIsBlitz(false);
+    setIsTimeSettings(false);
     setSelectedZone(1);
     setError("");
     setMessage("");
@@ -317,8 +409,92 @@ export default function StagesPage() {
 
   function switchBlitz() {
     setIsBlitz(true);
+    setIsTimeSettings(false);
     setError("");
     setMessage("");
+  }
+
+  function switchTimeSettings() {
+    setIsBlitz(false);
+    setIsTimeSettings(true);
+    setError("");
+    setMessage("");
+  }
+
+  function updateDuration(
+    stage: keyof StageDurations,
+    field: keyof DurationValue,
+    value: string
+  ) {
+    if (!/^\d*$/.test(value)) return;
+
+    if (
+      field !== "hours" &&
+      value !== "" &&
+      Number(value) > 59
+    ) {
+      return;
+    }
+
+    setDurations((previous) => ({
+      ...previous,
+      [stage]: {
+        ...previous[stage],
+        [field]: value,
+      },
+    }));
+
+    setDurationError("");
+    setDurationMessage("");
+  }
+
+  async function saveDurations() {
+    if (durationSaving) return;
+
+    setDurationError("");
+    setDurationMessage("");
+
+    const round1Seconds = durationToSeconds(durations.round1);
+    const round2Seconds = durationToSeconds(durations.round2);
+    const blitzSeconds = durationToSeconds(durations.blitz);
+
+    if (
+      round1Seconds === null ||
+      round2Seconds === null ||
+      blitzSeconds === null
+    ) {
+      setDurationError(
+        "Укажи корректное время для всех трёх этапов. Продолжительность должна быть больше нуля."
+      );
+      return;
+    }
+
+    setDurationSaving(true);
+
+    try {
+      const { error: saveError } = await supabase
+        .from("game_state")
+        .update({
+          round1_duration_seconds: round1Seconds,
+          round2_duration_seconds: round2Seconds,
+          blitz_duration_seconds: blitzSeconds,
+        })
+        .eq("id", 1);
+
+      if (saveError) throw saveError;
+
+      setDurationMessage("Настройки времени успешно сохранены!");
+    } catch (err) {
+      console.error("Duration saving error:", err);
+
+      setDurationError(
+        err instanceof Error
+          ? err.message
+          : "Не удалось сохранить настройки времени."
+      );
+    } finally {
+      setDurationSaving(false);
+    }
   }
 
   function updateRound1Task<K extends keyof Round1Task>(
@@ -716,12 +892,13 @@ export default function StagesPage() {
             })}
           </nav>
 
+          {/* Вкладки редакторов */}
           <div className="mb-6 flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => switchRound(1)}
               className={`rounded-lg px-5 py-3 text-sm font-bold transition-colors ${
-                !isBlitz && round === 1
+                !isBlitz && !isTimeSettings && round === 1
                   ? "bg-[#234C70] text-white"
                   : "border border-white/10 bg-white/[0.04] text-white/50 hover:bg-white/[0.08]"
               }`}
@@ -733,7 +910,7 @@ export default function StagesPage() {
               type="button"
               onClick={() => switchRound(2)}
               className={`rounded-lg px-5 py-3 text-sm font-bold transition-colors ${
-                !isBlitz && round === 2
+                !isBlitz && !isTimeSettings && round === 2
                   ? "bg-[#234C70] text-white"
                   : "border border-white/10 bg-white/[0.04] text-white/50 hover:bg-white/[0.08]"
               }`}
@@ -752,9 +929,120 @@ export default function StagesPage() {
             >
               Блиц
             </button>
+
+            <button
+              type="button"
+              onClick={switchTimeSettings}
+              className={`rounded-lg px-5 py-3 text-sm font-bold transition-colors ${
+                isTimeSettings
+                  ? "bg-[#234C70] text-white"
+                  : "border border-white/10 bg-white/[0.04] text-white/50 hover:bg-white/[0.08]"
+              }`}
+            >
+              Время этапов
+            </button>
           </div>
 
-          {loading ? (
+          {isTimeSettings ? (
+            <section className="rounded-2xl border border-[#5B9FE8]/20 bg-[#0A1B3B]/95 p-5 shadow-[0_12px_32px_rgba(0,12,35,0.2)] sm:p-7">
+              <div className="mb-5">
+                <p className="text-xs font-black uppercase tracking-[0.2em] text-[#55A4FE]">
+                  Game settings
+                </p>
+
+                <h2 className="mt-1 text-2xl font-black">
+                  Продолжительность этапов
+                </h2>
+
+                <p className="mt-2 text-sm text-white/45">
+                  Установи, сколько времени будет отведено командам на каждый этап.
+                </p>
+              </div>
+
+              {durationLoading ? (
+                <div className="py-5 text-center text-sm text-white/45">
+                  Загрузка настроек времени...
+                </div>
+              ) : (
+                <div className="space-y-5">
+                  {(
+                    [
+                      ["round1", "Первый тур"],
+                      ["round2", "Второй тур"],
+                      ["blitz", "Блиц"],
+                    ] as const
+                  ).map(([stage, label]) => (
+                    <div
+                      key={stage}
+                      className="rounded-xl border border-white/10 bg-[#07172F]/70 p-4"
+                    >
+                      <h3 className="mb-4 font-bold text-white">
+                        {label}
+                      </h3>
+
+                      <div className="grid grid-cols-3 gap-3">
+                        {(
+                          [
+                            ["hours", "Часы"],
+                            ["minutes", "Минуты"],
+                            ["seconds", "Секунды"],
+                          ] as const
+                        ).map(([field, fieldLabel]) => (
+                          <label key={field} className="min-w-0">
+                            <span className="mb-2 block text-xs font-semibold text-white/45">
+                              {fieldLabel}
+                            </span>
+
+                            <input
+                              type="number"
+                              min="0"
+                              max={field === "hours" ? undefined : 59}
+                              step="1"
+                              inputMode="numeric"
+                              value={durations[stage][field]}
+                              onChange={(event) =>
+                                updateDuration(
+                                  stage,
+                                  field,
+                                  event.target.value
+                                )
+                              }
+                              className="w-full rounded-xl border border-white/10 bg-[#0A1B3B] px-3 py-3 text-center text-xl font-black text-white outline-none transition-colors focus:border-[#55A4FE]/60"
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+
+                  {durationError && (
+                    <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
+                      {durationError}
+                    </div>
+                  )}
+
+                  {durationMessage && (
+                    <div className="rounded-xl border border-green-500/20 bg-green-500/10 p-4 text-sm text-green-300">
+                      {durationMessage}
+                    </div>
+                  )}
+
+                  <div className="flex justify-end border-t border-white/10 pt-5">
+                    <button
+                      type="button"
+                      onClick={saveDurations}
+                      disabled={durationSaving}
+                      className="rounded-xl bg-[#087CE8] px-7 py-3 text-sm font-black text-white transition-colors hover:bg-[#0069CE] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {durationSaving
+                        ? "СОХРАНЕНИЕ..."
+                        : "СОХРАНИТЬ ВРЕМЯ"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+          ) : loading ? (
             <div className="rounded-2xl border border-[#5B9FE8]/20 bg-[#0A1B3B]/95 p-12 text-center text-white/50">
               Загрузка заданий...
             </div>
