@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -14,17 +15,25 @@ export default function LoginPage() {
   const router = useRouter();
 
   const [showPassword, setShowPassword] = useState(false);
+  const [isPresentConfirmed, setIsPresentConfirmed] = useState(false);
   const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const form = event.currentTarget;
     setMessage("");
+
+    if (!isPresentConfirmed) {
+      setMessage(
+        "Для входа необходимо подтвердить присутствие участников команды на игре."
+      );
+      return;
+    }
+
     setIsLoading(true);
 
-    const formData = new FormData(form);
+    const formData = new FormData(event.currentTarget);
 
     const email = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
@@ -62,6 +71,18 @@ export default function LoginPage() {
           await supabase.auth.signOut();
           router.replace("/disqualified");
           return;
+        }
+
+        const { error: presenceError } = await supabase.rpc(
+          "confirm_team_presence"
+        );
+
+        if (presenceError) {
+          console.error("Presence confirmation error:", presenceError);
+          await supabase.auth.signOut();
+          throw new Error(
+            "Не удалось подтвердить присутствие команды. Попробуйте войти ещё раз."
+          );
         }
 
         router.push("/lobby");
@@ -122,7 +143,6 @@ export default function LoginPage() {
 
         {/* Основной контент */}
         <div className="relative z-10 w-full max-w-[1050px]">
-          {/* Контент страницы */}
           <div className="grid items-center gap-12 lg:grid-cols-2">
             {/* Левая колонка */}
             <section className="max-w-md">
@@ -216,6 +236,27 @@ export default function LoginPage() {
                   </div>
                 </div>
 
+                {/* Обязательное подтверждение присутствия */}
+                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#55A4FE]/25 bg-[#55A4FE]/[0.06] p-4 transition-colors hover:bg-[#55A4FE]/[0.10]">
+                  <input
+                    type="checkbox"
+                    checked={isPresentConfirmed}
+                    onChange={(event) =>
+                      setIsPresentConfirmed(event.target.checked)
+                    }
+                    required
+                    className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-[#55A4FE]"
+                  />
+
+                  <span className="text-sm leading-relaxed text-white/80">
+                    Подтверждаю, что участники моей команды присутствуют
+                    на игре и готовы принимать участие.
+                    <span className="mt-1 block text-xs text-[#ABD2FB]/60">
+                      Подтверждение обязательно для каждого входа в аккаунт.
+                    </span>
+                  </span>
+                </label>
+
                 {/* Сообщение об ошибке */}
                 {message && (
                   <div
@@ -243,7 +284,6 @@ export default function LoginPage() {
               </form>
 
               {/* Ссылки под формой */}
-                            {/* Ссылки под формой */}
               <div className="mt-6 border-t border-[#55A4FE]/10 pt-5">
                 <a
                   href={contactHref}
@@ -284,7 +324,6 @@ export default function LoginPage() {
                     Забыли пароль?
                   </a>
                 </div>
-              
               </div>
             </section>
           </div>
