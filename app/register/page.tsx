@@ -80,7 +80,7 @@ export default function RegisterPage() {
     function ContactButton() {
         return (
             <a
-                href="https://mail.google.com/mail/?view=cm&fs=1&to=lukianovalexandr2%40mail.ru&su=Обращение%20по%20ChipaGame"
+                href="https://mail.google.com/mail/?view=cm&fs=1&to=Lstime@yandex.ru&su=Обращение%20по%20ChipaGame"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="group flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-[#55A4FE]/30 bg-[#55A4FE]/5 px-5 py-3.5 text-sm font-semibold text-[#ABD2FB] transition-all hover:-translate-y-0.5 hover:border-[#55A4FE]/60 hover:bg-[#55A4FE]/10"

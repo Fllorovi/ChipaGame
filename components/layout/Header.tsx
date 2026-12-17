@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 const contactHref =
-    "https://mail.google.com/mail/?view=cm&fs=1&to=lukianovalexandr2%40mail.ru&su=Обращение%20по%20ChipaGame";
+    "https://mail.google.com/mail/?view=cm&fs=1&to=Lstime@yandex.ru&su=Обращение%20по%20ChipaGame";
 
 export default function Header() {
     const router = useRouter();

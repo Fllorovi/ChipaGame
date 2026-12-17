@@ -9,7 +9,7 @@ import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 
 const contactHref =
-  "https://mail.google.com/mail/?view=cm&fs=1&to=lukianovalexandr2%40mail.ru&su=Обращение%20по%20ChipaGame";
+  "https://mail.google.com/mail/?view=cm&fs=1&to=Lstime@yandex.ru&su=Обращение%20по%20ChipaGame";
 
 export default function LoginPage() {
   const router = useRouter();
