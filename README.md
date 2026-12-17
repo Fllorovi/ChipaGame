@@ -1,110 +1,129 @@
-<a href="https://demo-nextjs-with-supabase.vercel.app/">
-  <img alt="Next.js and Supabase Starter Kit - the fastest way to build apps with Next.js and Supabase" src="https://demo-nextjs-with-supabase.vercel.app/opengraph-image.png">
-  <h1 align="center">Next.js and Supabase Starter Kit</h1>
-</a>
+# ChipaGame
 
-<p align="center">
- The fastest way to build apps with Next.js and Supabase
-</p>
+**Веб-приложение для проведения командной интерактивной игры.**
 
-<p align="center">
-  <a href="#features"><strong>Features</strong></a> ·
-  <a href="#demo"><strong>Demo</strong></a> ·
-  <a href="#deploy-to-vercel"><strong>Deploy to Vercel</strong></a> ·
-  <a href="#clone-and-run-locally"><strong>Clone and run locally</strong></a> ·
-  <a href="#feedback-and-issues"><strong>Feedback and issues</strong></a>
-  <a href="#more-supabase-examples"><strong>More Examples</strong></a>
-</p>
-<br/>
+ChipaGame — игровая платформа, объединяющая участников в команды и проводящая их через несколько игровых этапов. Проект включает регистрацию и авторизацию, игровое пространство, управление этапами, выполнение заданий и подсчёт результатов.
 
-## Features
+![Главная страница ChipaGame](public/images/demo.png)
 
-- Works across the entire [Next.js](https://nextjs.org) stack
-  - App Router
-  - Pages Router
-  - Proxy
-  - Client
-  - Server
-  - It just works!
-- supabase-ssr. A package to configure Supabase Auth to use cookies
-- Password-based authentication block installed via the [Supabase UI Library](https://supabase.com/ui/docs/nextjs/password-based-auth)
-- Styling with [Tailwind CSS](https://tailwindcss.com)
-- Components with [shadcn/ui](https://ui.shadcn.com/)
-- Optional deployment with [Supabase Vercel Integration and Vercel deploy](#deploy-your-own)
-  - Environment variables automatically assigned to Vercel project
+## Возможности
 
-## Demo
+- **Командная игра** — участие в игре через команды и общее игровое пространство.
+- **Несколько игровых этапов** — отдельные игровые механики, задания и условия прохождения.
+- **Игровые задания** — интерактивные задания с отслеживанием прогресса.
+- **Blitz-раунд** — дополнительный игровой режим с вопросами и ограничением по времени.
+- **Система результатов** — подсчёт очков и формирование рейтинга участников.
+- **Панель администратора** — управление командами, этапами, заданиями и настройками игры.
+- **Управление доступом** — контроль состояния игры и доступа участников к игровым разделам.
 
-You can view a fully working demo at [demo-nextjs-with-supabase.vercel.app](https://demo-nextjs-with-supabase.vercel.app/).
+## Игровые этапы
 
-## Deploy to Vercel
+### Первый раунд
 
-Vercel deployment will guide you through creating a Supabase account and project.
+Игровой этап с интерактивными заданиями, игровыми зонами и отслеживанием прогресса команды.
 
-After installation of the Supabase integration, all relevant environment variables will be assigned to the project so the deployment is fully functioning.
+### Второй раунд
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fvercel%2Fnext.js%2Ftree%2Fcanary%2Fexamples%2Fwith-supabase&project-name=nextjs-with-supabase&repository-name=nextjs-with-supabase&demo-title=nextjs-with-supabase&demo-description=This+starter+configures+Supabase+Auth+to+use+cookies%2C+making+the+user%27s+session+available+throughout+the+entire+Next.js+app+-+Client+Components%2C+Server+Components%2C+Route+Handlers%2C+Server+Actions+and+Middleware.&demo-url=https%3A%2F%2Fdemo-nextjs-with-supabase.vercel.app%2F&external-id=https%3A%2F%2Fgithub.com%2Fvercel%2Fnext.js%2Ftree%2Fcanary%2Fexamples%2Fwith-supabase&demo-image=https%3A%2F%2Fdemo-nextjs-with-supabase.vercel.app%2Fopengraph-image.png)
+Отдельный этап с собственной игровой механикой, заданиями и системой прохождения.
 
-The above will also clone the Starter kit to your GitHub, you can clone that locally and develop locally.
+### Blitz
 
-If you wish to just develop locally and not deploy to Vercel, [follow the steps below](#clone-and-run-locally).
+Дополнительный раунд с вопросами, в котором важны скорость и правильность ответов.
 
-## Clone and run locally
+## Технологии
 
-1. You'll first need a Supabase project which can be made [via the Supabase dashboard](https://database.new)
+| Технология | Назначение |
+|---|---|
+| Next.js | Фреймворк приложения и серверная маршрутизация |
+| React 19 | Построение пользовательского интерфейса |
+| TypeScript | Типизация и структура кода |
+| Supabase | База данных и авторизация |
+| Tailwind CSS | Стилизация интерфейса |
+| Radix UI | Интерфейсные компоненты |
+| Lucide React | Иконки |
 
-2. Create a Next.js app using the Supabase Starter template npx command
+## Структура проекта
 
-   ```bash
-   npx create-next-app --example with-supabase with-supabase-app
-   ```
-
-   ```bash
-   yarn create next-app --example with-supabase with-supabase-app
-   ```
-
-   ```bash
-   pnpm create next-app --example with-supabase with-supabase-app
-   ```
-
-3. Use `cd` to change into the app's directory
-
-   ```bash
-   cd with-supabase-app
-   ```
-
-4. Rename `.env.example` to `.env.local` and update the following:
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=[INSERT SUPABASE PROJECT URL]
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=[INSERT SUPABASE PROJECT API PUBLISHABLE OR ANON KEY]
+```text
+chipa_game/
+├── app/
+│   ├── admin/          # Панель администратора
+│   ├── api/            # Серверные API-маршруты
+│   ├── auth/           # Авторизация и обработка аккаунтов
+│   ├── lobby/          # Игровое лобби
+│   ├── round1/         # Первый игровой раунд
+│   ├── round2/         # Второй игровой раунд
+│   ├── round-blitz/    # Blitz-раунд
+│   ├── rating/         # Рейтинг участников
+│   └── page.tsx        # Главная страница
+├── components/
+│   ├── admin/
+│   ├── auth/
+│   ├── game/
+│   ├── layout/
+│   ├── lobby/
+│   ├── results/
+│   └── ui/
+├── lib/
+│   ├── supabase/       # Настройка Supabase
+│   └── utils.ts        # Вспомогательные функции
+├── public/
+│   ├── audio/          # Аудиоматериалы
+│   ├── backgrounds/    # Игровые фоны
+│   ├── characters/     # Изображения персонажей
+│   ├── round1/         # Материалы первого раунда
+│   ├── round2/         # Материалы второго раунда
+│   └── videos/         # Видеоматериалы
+└── types/              # Общие типы TypeScript
 ```
 
-> [!NOTE]
-> This example uses `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, which refers to Supabase's new **publishable** key format.
-> Both legacy **anon** keys and new **publishable** keys can be used with this variable name during the transition period. Supabase's dashboard may show `NEXT_PUBLIC_SUPABASE_ANON_KEY`; its value can be used in this example.
-> See the [full announcement](https://github.com/orgs/supabase/discussions/29260) for more information.
+## Локальный запуск
 
-Both `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` can be found in [your Supabase project's API settings](https://supabase.com/dashboard/project/_?showConnect=true)
+### Требования
 
-5. You can now run the Next.js local development server:
+- Node.js
+- npm
+- Проект Supabase
 
-   ```bash
-   npm run dev
-   ```
+### Установка
 
-   The starter kit should now be running on [localhost:3000](http://localhost:3000/).
+1. Клонируйте репозиторий:
 
-6. This template comes with the default shadcn/ui style initialized. If you instead want other ui.shadcn styles, delete `components.json` and [re-install shadcn/ui](https://ui.shadcn.com/docs/installation/next)
+```bash
+git clone https://github.com/Fllorovi/ChipaGame.git
+cd ChipaGame
+```
 
-> Check out [the docs for Local Development](https://supabase.com/docs/guides/getting-started/local-development) to also run Supabase locally.
+2. Установите зависимости:
 
-## Feedback and issues
+```bash
+npm install
+```
 
-Please file feedback and issues over on the [Supabase GitHub org](https://github.com/supabase/supabase/issues/new/choose).
+3. Создайте файл `.env.local` в корне проекта и укажите параметры подключения к Supabase:
 
-## More Supabase examples
+```env
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+```
 
-- [Next.js Subscription Payments Starter](https://github.com/vercel/nextjs-subscription-payments)
-- [Cookie-based Auth and the Next.js 13 App Router (free course)](https://youtube.com/playlist?list=PL5S4mPUpp4OtMhpnp93EFSo42iQ40XjbF)
-- [Supabase Auth and the Next.js App Router](https://github.com/supabase/supabase/tree/master/examples/auth/nextjs)
+4. Запустите приложение в режиме разработки:
+
+```bash
+npm run dev
+```
+
+Приложение будет доступно по адресу [http://localhost:3000](http://localhost:3000).
+
+## Доступные команды
+
+| Команда | Описание |
+|---|---|
+| `npm run dev` | Запуск в режиме разработки |
+| `npm run build` | Сборка приложения |
+| `npm run start` | Запуск собранного приложения |
+| `npm run lint` | Проверка кода ESLint |
+
+---
+
+**ChipaGame** — интерактивная командная игра, объединяющая игровые задания, соревнование и управление игровым процессом.
