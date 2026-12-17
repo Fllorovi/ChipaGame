@@ -12,6 +12,11 @@ export const metadata: Metadata = {
   title: "ChipaGame — командная игра",
   description:
     "ChipaGame — командная игра. Собери команду и проверь свои знания.",
+  icons: {
+  icon: "/favikon/icon.png",
+  shortcut: "/favikon/favicon.ico",
+  apple: "/favikon/aple-icon.png",
+},
 };
 
 export default function RootLayout({

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -145,17 +146,35 @@ export default function Header() {
         setIsLoggingOut(true);
 
         const supabase = createClient();
-        const { error } = await supabase.auth.signOut();
 
-        if (error) {
+        try {
+            // Сначала сбрасываем присутствие команды.
+            const { error: presenceError } = await supabase.rpc(
+                "clear_team_presence"
+            );
+
+            if (presenceError) {
+                console.error("Presence reset error:", presenceError);
+                setIsLoggingOut(false);
+                return;
+            }
+
+            // Только после успешного сброса выполняем выход.
+            const { error: logoutError } = await supabase.auth.signOut();
+
+            if (logoutError) {
+                console.error("Logout error:", logoutError);
+                setIsLoggingOut(false);
+                return;
+            }
+
+            setIsProfileMenuOpen(false);
+            router.replace("/login");
+            router.refresh();
+        } catch (error) {
             console.error("Logout error:", error);
             setIsLoggingOut(false);
-            return;
         }
-
-        setIsProfileMenuOpen(false);
-        router.replace("/login");
-        router.refresh();
     }
 
     const profileLabel = teamName || (isAdmin ? "Администратор" : "");
@@ -202,6 +221,7 @@ export default function Header() {
                             Админ-панель
                         </Link>
                     )}
+
                     <a
                         href={contactHref}
                         target="_blank"
@@ -217,7 +237,9 @@ export default function Header() {
                         <div ref={profileMenuRef} className="relative">
                             <button
                                 type="button"
-                                onClick={() => setIsProfileMenuOpen((prev) => !prev)}
+                                onClick={() =>
+                                    setIsProfileMenuOpen((prev) => !prev)
+                                }
                                 aria-expanded={isProfileMenuOpen}
                                 aria-haspopup="true"
                                 className="flex max-w-[220px] items-center gap-3 rounded-lg py-2 text-left transition-opacity hover:opacity-80 sm:max-w-none"

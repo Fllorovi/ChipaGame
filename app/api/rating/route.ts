@@ -52,7 +52,7 @@ export async function GET() {
             );
         }
 
-        // Получаем состояние игры и флаг завершения отбора.
+        // Получаем состояние игры.
         const { data: gameState, error: stateError } = await supabase
             .from("game_state")
             .select(
@@ -70,6 +70,131 @@ export async function GET() {
             );
         }
 
+        // Получаем текущую команду пользователя.
+        const { data: currentTeam, error: teamError } = await supabase
+            .from("teams")
+            .select(
+                "id, name, access_status, is_disqualified, blitz_approved, is_present"
+            )
+            .eq("id", user.id)
+            .maybeSingle();
+
+        if (teamError) {
+            console.error("Current team loading error:", teamError);
+
+            return NextResponse.json(
+                { error: "Не удалось проверить статус команды" },
+                { status: 500 }
+            );
+        }
+
+        // Получаем только присутствующие и не дисквалифицированные команды.
+        const { data: eligibleTeams, error: eligibleError } =
+            await supabase
+                .from("teams")
+                .select("id, access_status")
+                .eq("is_present", true)
+                .eq("is_disqualified", false);
+
+        if (eligibleError || !eligibleTeams) {
+            console.error(
+                "Eligible teams loading error:",
+                eligibleError
+            );
+
+            return NextResponse.json(
+                { error: "Не удалось получить список участников" },
+                { status: 500 }
+            );
+        }
+
+        // Получаем ID администраторов.
+        const { data: adminProfiles, error: adminError } =
+            await supabase
+                .from("profiles")
+                .select("id")
+                .eq("role", "admin");
+
+        if (adminError || !adminProfiles) {
+            console.error("Admin profiles loading error:", adminError);
+
+            return NextResponse.json(
+                { error: "Не удалось проверить список администраторов" },
+                { status: 500 }
+            );
+        }
+
+        const adminIds = new Set(
+            adminProfiles.map((profile) => profile.id)
+        );
+
+        // Формируем список команд, которым разрешено отображаться.
+        let allowedTeamIds = new Set(
+            eligibleTeams
+                .filter((team) => !adminIds.has(team.id))
+                .map((team) => team.id)
+        );
+
+        // После завершения отбора оставляем только допущенные команды.
+        if (gameState.round2_selection_completed === true) {
+            allowedTeamIds = new Set(
+                eligibleTeams
+                    .filter(
+                        (team) =>
+                            team.access_status === "approved" &&
+                            !adminIds.has(team.id)
+                    )
+                    .map((team) => team.id)
+            );
+        }
+
+        // Проверяем, завершила ли текущая команда блиц.
+        let currentTeamBlitzCompleted = false;
+
+        if (
+            currentTeam &&
+            currentTeam.is_present === true &&
+            currentTeam.is_disqualified === false &&
+            !adminIds.has(user.id) &&
+            gameState.round2_selection_completed === true
+        ) {
+            const { data: ownBlitzResult, error: ownBlitzError } =
+                await supabase
+                    .from("blitz_results")
+                    .select("completed_at")
+                    .eq("team_id", user.id)
+                    .maybeSingle();
+
+            if (ownBlitzError) {
+                console.error(
+                    "Current team blitz result error:",
+                    ownBlitzError
+                );
+
+                return NextResponse.json(
+                    {
+                        error: "Не удалось проверить результат блица команды",
+                    },
+                    { status: 500 }
+                );
+            }
+
+            currentTeamBlitzCompleted = Boolean(
+                ownBlitzResult?.completed_at
+            );
+        }
+
+        const canShowBlitzInvitation = Boolean(
+            gameState.round2_selection_completed === true &&
+            currentTeam &&
+            currentTeam.is_present === true &&
+            currentTeam.is_disqualified === false &&
+            !adminIds.has(user.id) &&
+            currentTeam.access_status === "approved" &&
+            currentTeam.blitz_approved === true &&
+            !currentTeamBlitzCompleted
+        );
+
         // Получаем результаты команд.
         const { data, error } = await supabase.rpc(
             "get_public_rating"
@@ -84,40 +209,12 @@ export async function GET() {
             );
         }
 
-        let results = (data ?? []) as RatingResult[];
-
-        // После завершения ручного отбора оставляем
-        // только допущенные и не дисквалифицированные команды.
-        if (gameState.round2_selection_completed === true) {
-            const { data: eligibleTeams, error: eligibleError } =
-                await supabase
-                    .from("teams")
-                    .select("id")
-                    .eq("access_status", "approved")
-                    .eq("is_disqualified", false);
-
-            if (eligibleError || !eligibleTeams) {
-                console.error(
-                    "Eligible teams loading error:",
-                    eligibleError
-                );
-
-                return NextResponse.json(
-                    {
-                        error: "Не удалось проверить список участников второго тура",
-                    },
-                    { status: 500 }
-                );
-            }
-
-            const eligibleIds = new Set(
-                eligibleTeams.map((team) => team.id)
-            );
-
-            results = results.filter((team) =>
-                eligibleIds.has(team.team_id)
-            );
-        }
+        // Сразу исключаем отсутствующие, дисквалифицированные
+        // команды и профили администраторов.
+        // Фильтрация выполняется ДО расчёта мест.
+        const results = ((data ?? []) as RatingResult[]).filter(
+            (team) => allowedTeamIds.has(team.team_id)
+        );
 
         // Преобразуем результаты в формат клиентской страницы.
         const rating = results.map((team) => ({
@@ -335,6 +432,10 @@ export async function GET() {
             rating: rankedTeams,
             round1State: gameState.round1_state,
             round2State: gameState.round2_state,
+            blitzInvitation: {
+                show: canShowBlitzInvitation,
+                teamName: currentTeam?.name ?? null,
+            },
         });
     } catch (error) {
         console.error("Rating API error:", error);
